@@ -69,13 +69,14 @@ CSID_DOCS_URL = "https://docs.cabalspy.xyz/cabalspy-id"
 #: Set by the tests to an httpx.MockTransport; None in production.
 _TRANSPORT = None
 
-CHAINS = ["solana", "bnb", "base", "eth", "rh"]
+CHAINS = ["solana", "bnb", "base", "eth", "rh", "elysium"]
 WALLET_TYPES_BY_CHAIN = {
     "solana": ["kol", "smart", "whale"],
     "bnb": ["kol", "smart"],
     "base": ["kol", "smart"],
     "eth": ["kol", "smart"],
     "rh": ["kol", "smart"],
+    "elysium": ["kol", "smart"],
 }
 
 #: Every tool here only reads (posting theses needs Login with CabalSpy ID and is
@@ -102,7 +103,7 @@ mcp = FastMCP(
     json_response=True,
     instructions=(
         "CabalSpy tracks labeled crypto wallets — key opinion leaders (KOLs), smart money "
-        "and whales — across Solana, BNB Chain, Base, Ethereum and Robinhood Chain (rh). "
+        "and whales — across Solana, BNB Chain, Base, Ethereum, Robinhood Chain (rh) and Elysium. "
         "The tools cover wallets, tokens, the live trade feed, cluster signals, aggregate "
         "analytics and Jito bundle detection. get_calls and get_call_stats cover the curated "
         "CabalSpy calls (the ones posted in Discord) and how well they performed.\n\n"
@@ -471,8 +472,8 @@ def _check_type(chain: str, wallet_type: str | None) -> dict | None:
 # docstring does not: it becomes prose about the tool, not about the parameter.
 
 ChainArg = Annotated[str, Field(description=(
-    "Blockchain. One of: solana, bnb, base, eth, rh. solana has kol, smart and whale "
-    "wallets; bnb, base, eth and rh have kol and smart. rh is Robinhood "
+    "Blockchain. One of: solana, bnb, base, eth, rh, elysium. solana has kol, smart and whale "
+    "wallets; bnb, base, eth, rh and elysium have kol and smart. elysium is the Hyperliquid L2 (gas token HYPE). rh is Robinhood "
     "Chain, an Ethereum L2."
 ))]
 WalletTypeArg = Annotated[str, Field(description=(
@@ -676,7 +677,7 @@ async def get_wallet_tracker(blockchain: ChainArg, address: AddressArg,
     active tokens and win-rate distribution. The main tool for "how is this trader
     doing".
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     address: the wallet address
     period: 6h, 1d, 7d or 30d (default 1d). Longer periods return far more data
             and are trimmed harder; prefer the shortest period that answers it.
@@ -695,7 +696,7 @@ async def get_leaderboard(blockchain: ChainArg, wallet_type: WalletTypeArg = "ko
     Top tracked wallets ranked by performance for a chain, wallet type and period.
     Use for "best Solana KOLs today", "top whales this week", and similar.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale. whale is Solana only.
     period: 6h, 1d, 7d or 30d (default 1d)
     limit: how many wallets (default 20)
@@ -716,7 +717,7 @@ async def list_wallets(blockchain: ChainArg, wallet_type: WalletTypeArg,
     answer which KOLs or smart money wallets are covered at all. Always pass a
     limit; the full list runs into the thousands.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale
     limit: wallets per page (default 50)
     cursor: pagination cursor from the previous response
@@ -740,7 +741,7 @@ async def get_wallet_history(blockchain: ChainArg, address: AddressArg,
     This endpoint returns its pagination inside the payload rather than alongside
     it; follow pagination.next_cursor until it is null for a full export.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     address: the wallet address
     cursor: pagination cursor from the previous response
     limit: trades per page, 1-1000 (default 50; higher values get trimmed anyway)
@@ -760,7 +761,7 @@ async def get_wallet_holdings(blockchain: ChainArg, address: AddressArg,
     tracked trades. Slower than the other wallet tools, often over a second. If
     'loading' is true the data is still warming up — call again shortly.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     address: the wallet address
     """
     if bad := _check_type(blockchain, None):
@@ -776,7 +777,7 @@ async def get_pnl_calendar(blockchain: ChainArg, address: AddressArg,
     Daily and monthly realized profit and loss for a wallet across its tracked
     history. Use for when a wallet made or lost money, and for spotting streaks.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     address: the wallet address
     """
     if bad := _check_type(blockchain, None):
@@ -794,7 +795,7 @@ async def get_wallet_connections(blockchain: ChainArg, address: AddressArg,
     days, ranked by overlap. Useful for finding groups that move together, which
     can indicate coordination.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     address: the source wallet address
     limit: how many connections (default 25)
     """
@@ -819,7 +820,7 @@ async def compare_wallets(
     get_wallet_tracker repeatedly. Use when the user names several wallets, or to
     follow up on a leaderboard.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     addresses: up to 100 wallet addresses
     wallet_type: kol, smart or whale (default kol)
     period: 6h, 1d, 7d or 30d (default 7d)
@@ -855,7 +856,7 @@ async def get_token_stats(blockchain: ChainArg, mint: MintArg,
     Note that market cap in USD comes back empty on this endpoint even for Solana;
     get_token_holders reports it.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     mint: token mint address on Solana, contract address on the EVM chains
     wallet_type: restrict to kol, smart or whale. Omit to merge all types.
     """
@@ -878,7 +879,7 @@ async def get_token_holders(blockchain: ChainArg, mint: MintArg,
     price on every chain. Use when the user asks who is still holding, rather
     than who ever traded it.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     mint: token address
     wallet_type: restrict to kol, smart or whale. Omit to merge all types.
     limit: how many holders (default 25)
@@ -911,7 +912,7 @@ async def get_token_transactions(blockchain: ChainArg, mint: MintArg,
     events, for example whether KOLs bought before or after a price move, or with
     since to check what happened after a given time.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     mint: token address
     wallet_type: restrict to kol, smart or whale. Omit to merge all types.
     limit: how many transactions (default 25)
@@ -940,7 +941,7 @@ async def compare_tokens(
     Statistics for up to 100 tokens in a single request. Use for shortlists, or to
     follow up on the most-traded analytics view.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     mints: up to 100 token addresses
     wallet_type: kol, smart or whale (default kol)
     """
@@ -1002,7 +1003,7 @@ async def get_recent_trades(
     The live feed: what tracked wallets are buying and selling right now, across
     every token or filtered to one. Use for "what are KOLs buying at the moment".
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale (default kol)
     minutes: only trades from the last N minutes, at most 60. Leave at 0 for the
              most recent trades regardless of age.
@@ -1027,7 +1028,7 @@ async def get_activity_metrics(blockchain: ChainArg, wallet_type: WalletTypeArg 
     hours, plus how many distinct wallets were involved. Use for how busy the
     market or a single token is, rather than for the individual trades.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale (default kol)
     hours: window in hours, at most 24 (default 1)
     mint: restrict to one token
@@ -1069,7 +1070,7 @@ async def get_signals(
     exist but does not return a usable cursor, so raise the limit rather than
     trying to paginate.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale (default kol)
     mode: cluster, entry or exit (default cluster)
     hours: observation window (default 6)
@@ -1104,7 +1105,7 @@ async def get_signal_history(
     Past signals, for checking whether a kind of signal has worked historically
     before acting on a live one.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     wallet_type: kol, smart or whale (default kol)
     days: 7, 30, 90 or "all" (default 30)
     mode: cluster, entry or exit. Omit for all modes.
@@ -1223,7 +1224,7 @@ async def get_analytics(
     ranks wallets by profit. Use for the overall picture rather than one wallet or
     token.
 
-    blockchain: solana, bnb, base, eth or rh
+    blockchain: solana, bnb, base, eth, rh or elysium
     mode: volume_trend, most_traded, win_rate or top_performers
     wallet_type: kol, smart or whale (default kol)
     period: 6h, 1d, 7d or 30d (default 7d)

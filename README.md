@@ -7,7 +7,7 @@
 [![Tools](https://img.shields.io/badge/tools-38-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum and Robinhood Chain**, and exposes the data as Model Context Protocol tools.
+Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools.
 
 Connect it to Claude, Cursor, or any MCP client and ask about onchain trading activity in plain language. No code, no SDK, no integration work.
 
@@ -16,7 +16,7 @@ Connect it to Claude, Cursor, or any MCP client and ask about onchain trading ac
 **New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
 **The multichain one.** Most onchain KOL tooling is Solana only. CabalSpy tracks labeled wallets on
-five chains — Solana, Base, BNB Chain, Ethereum and Robinhood Chain — through one connection and one
+five chains — Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium — through one connection and one
 set of tools. The same question works everywhere: *"who bought this?"*
 
 Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other trading tools.
