@@ -3,7 +3,7 @@
 [![Smithery](https://img.shields.io/badge/Smithery-listed-blueviolet?style=flat-square)](https://smithery.ai/servers/cabalspy)
 [![Glama](https://img.shields.io/badge/Glama-listed-blue?style=flat-square)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet?style=flat-square)](https://modelcontextprotocol.io/)
-[![Chains](https://img.shields.io/badge/chains-5-brightgreen?style=flat-square)](#chain-coverage)
+[![Chains](https://img.shields.io/badge/chains-6-brightgreen?style=flat-square)](#chain-coverage)
 [![Tools](https://img.shields.io/badge/tools-38-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
@@ -16,7 +16,7 @@ Connect it to Claude, Cursor, or any MCP client and ask about onchain trading ac
 **New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
 **The multichain one.** Most onchain KOL tooling is Solana only. CabalSpy tracks labeled wallets on
-five chains — Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium — through one connection and one
+six chains — Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium — through one connection and one
 set of tools. The same question works everywhere: *"who bought this?"*
 
 Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other trading tools.
@@ -36,12 +36,13 @@ Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other tra
 | Solana | `solana` | SOL | kol, smart, whale |
 | Base | `base` | ETH | kol, smart |
 | BNB Chain | `bnb` | BNB | kol, smart |
-| Ethereum | `eth` | ETH | kol |
+| Ethereum | `eth` | ETH | kol, smart |
 | Robinhood Chain | `rh` | ETH | kol, smart |
+| Elysium | `elysium` | HYPE | kol, smart |
 
 ### KOL tracking on Solana
 
-The deepest coverage of the five. Solana is the only chain with whale wallets, live market cap, pump.fun bonding curve progress, and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
+The deepest coverage of the six. Solana is the only chain with whale wallets, live market cap, pump.fun bonding curve progress, and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
 
 > *"Was this token bundled?"* · *"Which whales are accumulating right now?"*
 
