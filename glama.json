@@ -1,6 +1,6 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
-  "maintainers": ["CabalSpy"],
+  "maintainers": ["CabalSpy", "TokioGaijin"],
   "startCommand": {
     "type": "http",
     "url": "https://mcp.cabalspy.xyz/mcp",
