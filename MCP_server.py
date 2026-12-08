@@ -694,13 +694,18 @@ async def get_leaderboard(blockchain: ChainArg, wallet_type: WalletTypeArg = "ko
                           period: PeriodArg = "1d", limit: LimitArg = 20,
                           ctx: Context = None) -> dict[str, Any]:
     """
-    Top tracked wallets ranked by performance for a chain, wallet type and period.
-    Use for "best Solana KOLs today", "top whales this week", and similar.
+    Ranks the KOL, smart money or whale wallets CabalSpy tracks on one chain by
+    USD trading volume in the chosen period (highest first). Each entry carries
+    the wallet, its profile (name, X, Telegram) and period stats: realized PnL
+    (native and USD, plus percent), win rate over closed positions, buy and sell
+    counts, volume and average hold time. Use for "most active Solana KOLs today"
+    or "top whales this week"; to rank by profit read realized_pnl_usd in the
+    result or use get_analytics with mode top_performers.
 
-    blockchain: solana, bnb, base, eth, rh or elysium
-    wallet_type: kol, smart or whale. whale is Solana only.
-    period: 6h, 1d, 7d or 30d (default 1d)
-    limit: how many wallets (default 20)
+    Not for CabalSpy ID users: csid_leaderboard ranks traders who signed in with
+    CabalSpy ID, csid_platform_leaderboard ranks a white-label platform's own
+    users, csid_callout_leaderboard ranks callers. whale exists on Solana only.
+    Read-only; the demo returns at most 5 rows, 15 minutes delayed.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -714,14 +719,13 @@ async def list_wallets(blockchain: ChainArg, wallet_type: WalletTypeArg,
                        limit: LimitArg = 50, cursor: CursorArg = "",
                        ctx: Context = None) -> dict[str, Any]:
     """
-    Browse the wallets CabalSpy tracks for a chain and wallet type. Use this to
-    answer which KOLs or smart money wallets are covered at all. Always pass a
-    limit; the full list runs into the thousands.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    wallet_type: kol, smart or whale
-    limit: wallets per page (default 50)
-    cursor: pagination cursor from the previous response
+    Directory of the wallets CabalSpy tracks for one chain and wallet type, in
+    alphabetical order by address, with name, X and Telegram for each and a total
+    count in pagination. Use to answer whether a KOL or smart money wallet is
+    covered at all, or to export the list page by page with
+    pagination.next_cursor. Returns no trading stats: use get_leaderboard for
+    rankings, get_wallet_tracker for one wallet's performance, lookup_wallet to
+    identify a single address. Lists run into the thousands, so keep limit small.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -758,12 +762,16 @@ async def get_wallet_history(blockchain: ChainArg, address: AddressArg,
 async def get_wallet_holdings(blockchain: ChainArg, address: AddressArg,
                               ctx: Context = None) -> dict[str, Any]:
     """
-    Current onchain token holdings of a wallet, read live rather than derived from
-    tracked trades. Slower than the other wallet tools, often over a second. If
-    'loading' is true the data is still warming up — call again shortly.
+    Tokens a wallet holds right now, read live from the chain rather than derived
+    from tracked trades, so it also shows tokens bought outside CabalSpy's
+    coverage. Each holding has token_address, symbol, name, amount, price_usd,
+    value_usd and a possible_spam flag, largest value first. Use for
+    "what is this wallet holding". For which tracked wallets hold one token use
+    get_token_holders; for past trades use get_wallet_history.
 
-    blockchain: solana, bnb, base, eth, rh or elysium
-    address: the wallet address
+    Slower than the other wallet tools, often over a second. If the result says
+    'loading' is true the data is still warming up: call again after a few
+    seconds. Works for any address, tracked or not.
     """
     if bad := _check_type(blockchain, None):
         return bad
@@ -775,11 +783,13 @@ async def get_wallet_holdings(blockchain: ChainArg, address: AddressArg,
 async def get_pnl_calendar(blockchain: ChainArg, address: AddressArg,
                            ctx: Context = None) -> dict[str, Any]:
     """
-    Daily and monthly realized profit and loss for a wallet across its tracked
-    history. Use for when a wallet made or lost money, and for spotting streaks.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    address: the wallet address
+    Realized profit and loss of one wallet per day and per month across its
+    tracked history, in the chain's native currency and USD, with buy and sell
+    counts and tokens traded per day, plus winning and losing streaks per month
+    (current_positive_streak, positive_streak, negative_streak). Use for when a wallet made or lost money and for spotting winning or
+    losing streaks. Realized only: open positions are not valued here (see
+    get_wallet_tracker for period totals and get_wallet_holdings for what is still
+    held). Returns empty for untracked wallets.
     """
     if bad := _check_type(blockchain, None):
         return bad
@@ -792,18 +802,19 @@ async def get_wallet_connections(blockchain: ChainArg, address: AddressArg,
                                  limit: LimitArg = 25,
                                  ctx: Context = None) -> dict[str, Any]:
     """
-    Other tracked wallets that traded the same tokens as this one over the last 30
-    days, ranked by overlap. Useful for finding groups that move together, which
-    can indicate coordination.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    address: the source wallet address
-    limit: how many connections (default 25)
+    Tracked wallets whose token picks overlap most with this wallet's over the
+    last 30 days, highest overlap first. Each connection has wallet_address,
+    name, X, wallet type, shared_tokens (how many tokens both traded) and
+    overlap_score (0 to 1, share of the source wallet's tokens). Use to find
+    groups that move together, possible coordination or copy-trading. A high
+    overlap alone does not prove two wallets belong to the same person; for
+    verified ownership use csid_wallet_owner. Read-only.
     """
     if bad := _check_type(blockchain, None):
         return bad
     return await _request("GET", "/v1/wallets/connections", ctx,
-                          {"blockchain": blockchain, "address": address, "limit": limit})
+                          {"blockchain": blockchain, "address": address, "limit": limit},
+                          max_items=limit)
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
@@ -817,14 +828,12 @@ async def compare_wallets(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
-    Statistics for up to 100 wallets in a single request. Much cheaper than calling
-    get_wallet_tracker repeatedly. Use when the user names several wallets, or to
-    follow up on a leaderboard.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    addresses: up to 100 wallet addresses
-    wallet_type: kol, smart or whale (default kol)
-    period: 6h, 1d, 7d or 30d (default 7d)
+    Profile and period stats for up to 100 wallets in one request: realized PnL,
+    win rate, volume and trade counts per wallet, keyed by address. Far cheaper
+    than calling get_wallet_tracker once per wallet. Use when the user names
+    several wallets, or to enrich the addresses from get_leaderboard,
+    get_wallet_connections or get_token_holders. Addresses CabalSpy does not
+    track come back without stats. All wallets must be on the same chain.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -939,12 +948,13 @@ async def compare_tokens(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
-    Statistics for up to 100 tokens in a single request. Use for shortlists, or to
-    follow up on the most-traded analytics view.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    mints: up to 100 token addresses
-    wallet_type: kol, smart or whale (default kol)
+    Smart money stats for up to 100 tokens in one request, keyed by mint: token
+    name and supply, how many KOL, smart and whale wallets traded it and how many
+    still hold, total bought and sold, net flow, buying pressure, largest and
+    average position, and the first and latest tracked entry. Use to rank a
+    shortlist, or to follow up on get_analytics mode most_traded or on get_signals.
+    For one token with the individual traders use get_token_stats. All tokens must
+    be on the same chain; tokens nobody tracked traded come back empty.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -1001,15 +1011,15 @@ async def get_recent_trades(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
-    The live feed: what tracked wallets are buying and selling right now, across
-    every token or filtered to one. Use for "what are KOLs buying at the moment".
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    wallet_type: kol, smart or whale (default kol)
-    minutes: only trades from the last N minutes, at most 60. Leave at 0 for the
-             most recent trades regardless of age.
-    mint: restrict to one token
-    limit: how many trades (default 25)
+    The live feed: individual buys and sells by tracked wallets, newest first,
+    across all tokens or filtered to one mint. Each trade has the wallet profile,
+    transaction_type (buy or sell), token, amount, value in native currency and
+    USD, created_at, tx_signature and holdings_after (still_holding, share of
+    supply). Use for "what are
+    KOLs buying right now". For counts and volume instead of individual trades use
+    get_activity_metrics; for tokens several wallets piled into use get_signals;
+    for one token's full trade history with pagination use get_token_transactions.
+    The demo is delayed 15 minutes.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -1061,23 +1071,17 @@ async def get_signals(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
-    Tokens where several tracked wallets acted within the same window.
+    Live signals: tokens where several tracked wallets acted within the same
+    window. Each signal has the token, signal_type, signal_strength, token_stats
+    (buyers, still holding, buying pressure, net flow), the window totals and
+    every wallet involved with its position and realized PnL. 'cluster' means
+    several wallets bought the same token and is the strongest signal; 'entry'
+    marks fresh positions; 'exit' marks wallets selling out. Use for "what should
+    I be looking at right now". To see how past signals looked use
+    get_signal_history; to dig into one token use get_token_stats.
 
-    'cluster' means multiple wallets bought the same token, which is the strongest
-    signal. 'entry' marks fresh positions, 'exit' marks wallets selling out. Use
-    this for "what should I be looking at right now".
-
-    Only the first page is reachable: this endpoint reports that more results
-    exist but does not return a usable cursor, so raise the limit rather than
-    trying to paginate.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    wallet_type: kol, smart or whale (default kol)
-    mode: cluster, entry or exit (default cluster)
-    hours: observation window (default 6)
-    min_wallets: minimum wallets in a cluster; higher means fewer, stronger signals
-    min_win_rate: only count wallets above this historical win rate, 0-100
-    limit: how many signals (default 15)
+    Only the first page is reachable: the endpoint reports that more exist but
+    returns no usable cursor, so raise limit rather than paginate.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
@@ -1103,20 +1107,20 @@ async def get_signal_history(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
-    Past signals, for checking whether a kind of signal has worked historically
-    before acting on a live one.
-
-    blockchain: solana, bnb, base, eth, rh or elysium
-    wallet_type: kol, smart or whale (default kol)
-    days: 7, 30, 90 or "all" (default 30)
-    mode: cluster, entry or exit. Omit for all modes.
-    limit: how many signals (default 25)
+    Signals that fired in the past (7, 30 or 90 days, or all), newest first. Each
+    entry has day, triggered_at, token, signal_type, signal_strength,
+    wallet_count and total invested. It records what fired, not how the token
+    performed afterwards: to judge outcomes, feed the mints to compare_tokens or
+    get_token_stats. Use for how often a kind of signal fires and on which
+    tokens. For signals firing right now use get_signals. Only the first page is
+    reachable; pagination.total gives the full count.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
     return await _request("GET", "/v1/signals/history", ctx,
                           {"blockchain": blockchain, "type": wallet_type,
-                           "days": days, "mode": mode, "limit": limit}, max_items=8)
+                           "days": days, "mode": mode, "limit": limit},
+                          max_items=min(limit, 8))
 
 
 CALL_CHAINS = ["solana", "bnb", "eth", "rh"]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.2 — 2026-12-08
+
+- Clearer descriptions for ten tools (`get_leaderboard`, `get_signal_history`, `get_signals`, `compare_tokens`, `compare_wallets`, `get_wallet_connections`, `list_wallets`, `get_wallet_holdings`, `get_pnl_calendar`, `get_recent_trades`): each now says what it returns, in which order, and which sibling tool to use instead. `get_leaderboard` states that it ranks by USD trading volume, and `get_signal_history` that it records which signals fired, not how the tokens performed afterwards.
+- `get_wallet_connections` and `get_signal_history` now return no more entries than `limit` asks for.
+
 ## 2.8.1 — 2026-12-08
 
 - Runs over stdio with `python MCP_server.py --stdio` (or `MCP_TRANSPORT=stdio`), for local clients and directory build checks. The key comes from `CABALSPY_API_KEY`; without one the tools use the public demo. The hosted server is unchanged.
