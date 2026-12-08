@@ -34,6 +34,7 @@
 
 import json
 import os
+import sys
 from typing import Annotated, Any
 
 import httpx
@@ -2411,6 +2412,12 @@ async def csid_copy_trading(view: Annotated[str, Field(description=(
 # ═══════════════════════════════════════════════════════════════════════════
 
 if __name__ == "__main__":
+    # Local use (Claude Desktop, Cursor, Glama's build checks): run over stdio
+    # with `python MCP_server.py --stdio` or MCP_TRANSPORT=stdio. The key then
+    # comes from CABALSPY_API_KEY, or the public demo without one.
+    if "--stdio" in sys.argv[1:] or os.environ.get("MCP_TRANSPORT", "").lower() == "stdio":
+        mcp.run(transport="stdio")
+        sys.exit(0)
     mcp.settings.host = os.environ.get("MCP_HOST", "0.0.0.0")
     mcp.settings.port = int(os.environ.get("MCP_PORT", "8081"))
     # DNS rebinding protection: allow the public host explicitly.

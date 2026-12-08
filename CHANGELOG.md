@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.8.1 — 2026-12-08
+
+- Runs over stdio with `python MCP_server.py --stdio` (or `MCP_TRANSPORT=stdio`), for local clients and directory build checks. The key comes from `CABALSPY_API_KEY`; without one the tools use the public demo. The hosted server is unchanged.
+- Repository: Dependabot for pip and GitHub Actions, CodeQL code scanning, security policy.
+
 ## 2.8.0 — 2026-11-15
 
 - `get_token_transactions` takes `since` (ISO 8601, Unix seconds or milliseconds) to return only trades from that time on; a check that finds no new trade costs no credits. It also takes `cursor` for paging, and its description mentions the market cap at each trade.
