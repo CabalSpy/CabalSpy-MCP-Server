@@ -286,6 +286,22 @@ docker run -p 8081:8081 cabalspy-mcp
 
 Settings: `CABALSPY_API_BASE` (default `https://api.cabalspy.xyz`), `CSID_API_BASE` (default `https://api-id.cabalspy.xyz`), `MCP_HOST`, `MCP_PORT`. The systemd unit in `cabalspy-mcp.service` shows a hardened setup.
 
+To run it locally over stdio instead of HTTP, for example from Claude Desktop without the hosted server:
+
+```json
+{
+  "mcpServers": {
+    "cabalspy": {
+      "command": "python",
+      "args": ["/path/to/MCP_server.py", "--stdio"],
+      "env": { "CABALSPY_API_KEY": "YOUR_API_KEY" }
+    }
+  }
+}
+```
+
+Install the dependencies first with `pip install -r requirements.txt`. Without `CABALSPY_API_KEY` the tools run on the public demo.
+
 ## Contributing
 
 ```bash
@@ -332,6 +348,7 @@ If you are writing code rather than asking questions, the same API is available 
 | `glama.json` | Glama directory listing |
 | `smithery-config-schema.json` | config schema shown to Smithery users |
 | `Dockerfile` | self-hosting and directory sandboxes |
+| `SECURITY.md` | how to report a vulnerability |
 | `cabalspy-mcp.service` | hardened systemd unit |
 
 
