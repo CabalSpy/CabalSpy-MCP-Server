@@ -1,7 +1,7 @@
 # CabalSpy MCP server — KOL and smart money wallet tracking, plus CabalSpy ID (SocialFi), for AI assistants
 
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-xyz.cabalspy%2Fwallet--tracker-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=xyz.cabalspy)
-[![Glama](https://img.shields.io/badge/Glama-listed-blue?style=flat-square)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
+[![CabalSpy KOL & Smart Money MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server/badges/score.svg)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet?style=flat-square)](https://modelcontextprotocol.io/)
 [![Chains](https://img.shields.io/badge/chains-6-brightgreen?style=flat-square)](#chain-coverage)
 [![Tools](https://img.shields.io/badge/tools-38-brightgreen?style=flat-square)](#tools)
