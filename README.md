@@ -1,17 +1,19 @@
-# CabalSpy MCP server — KOL and smart money wallet tracking, plus CabalSpy ID (SocialFi), for AI assistants
+# CabalSpy MCP server — KOL, smart money and token deployer tracking, plus CabalSpy ID (SocialFi), for AI assistants
 
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-xyz.cabalspy%2Fwallet--tracker-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=xyz.cabalspy)
 [![CabalSpy KOL & Smart Money MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server/badges/score.svg)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet?style=flat-square)](https://modelcontextprotocol.io/)
 [![Chains](https://img.shields.io/badge/chains-6-brightgreen?style=flat-square)](#chain-coverage)
-[![Tools](https://img.shields.io/badge/tools-38-brightgreen?style=flat-square)](#tools)
+[![Tools](https://img.shields.io/badge/tools-44-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools.
 
 Connect it to Claude, Cursor, or any MCP client and ask about onchain trading activity in plain language. No code, no SDK, no integration work.
 
-**What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
+**What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, checking a token's dev before buying, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
+
+**New in 2.9: token deployers.** Six tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
 
 **New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
@@ -72,7 +74,7 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 
 ## Tools
 
-38 tools: 23 covering the full CabalSpy v1 API (including the curated calls) and 15 for CabalSpy ID. All read-only.
+44 tools: 29 covering the full CabalSpy v1 API (including the curated calls and token deployers) and 15 for CabalSpy ID. All read-only.
 
 ### Wallets
 | Tool | What it does |
@@ -106,6 +108,16 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 | `get_analytics` | Volume trend, most traded, win rate, top performers |
 | `get_calls` | The curated CabalSpy calls with trigger wallets and 24 h performance |
 | `get_call_stats` | Hit rates of the calls per chain and tier |
+
+### Token deployers
+| Tool | What it does |
+|---|---|
+| `get_token_deployer` | Who created a token, the dev's tier and bond rate, and whether the dev still holds |
+| `get_deployer_profile` | A dev's full record: tier, bond rate, launches, ATHs, own trading, creator fees, funding, KOL buys |
+| `get_deployer_tokens` | All tokens a dev created, with bonding status, market, distribution and the dev's position |
+| `get_deployer_activity` | Launches, migrations, dev buys and sells, transfers and fee claims |
+| `get_deployer_leaderboard` | The best devs per chain, by tier, migrations, bond rate or recent bonds |
+| `get_deployer_feed` | Recent launches and migrations with the dev behind each, filterable by tier |
 
 ### CabalSpy ID (SocialFi)
 | Tool | What it does |

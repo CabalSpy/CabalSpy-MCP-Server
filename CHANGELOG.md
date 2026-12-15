@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.0 — 2026-12-15
+
+- **Token deployer tools** (solana, bnb, base, eth, rh), read-only:
+  - `get_token_deployer` — who created a token, the dev's tier and bond rate, the dev's position in the token and their other tokens.
+  - `get_deployer_profile` — tier with reasons, launch and bonding stats, ATH performance, the dev's own trading, creator fees, funding source, KOL and smart money buys.
+  - `get_deployer_tokens` — the tokens a dev created, filterable by status, paginated.
+  - `get_deployer_activity` — launches, migrations, dev buys and sells, transfers and fee claims.
+  - `get_deployer_leaderboard` — the best devs per chain and period.
+  - `get_deployer_feed` — recent launches and migrations with the dev behind each.
+- The server instructions and `get_started` mention the deployer tools.
+
 ## 2.8.2 — 2026-12-08
 
 - Clearer descriptions for ten tools (`get_leaderboard`, `get_signal_history`, `get_signals`, `compare_tokens`, `compare_wallets`, `get_wallet_connections`, `list_wallets`, `get_wallet_holdings`, `get_pnl_calendar`, `get_recent_trades`): each now says what it returns, in which order, and which sibling tool to use instead. `get_leaderboard` states that it ranks by USD trading volume, and `get_signal_history` that it records which signals fired, not how the tokens performed afterwards.
