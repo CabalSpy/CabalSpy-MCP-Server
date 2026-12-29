@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.10.0 — 2026-12-29
 
 - Five more deployer tools: `get_almost_bonded_tokens`, `get_deployer_history`, `get_linked_deployers`, `get_deployer_best_tokens`, `get_deployer_stats`.
-- Elysium and market cap on every chain in the server instructions and `get_started`.
+- `get_signals` and `get_signal_history` take your own rules: how many KOL and smart money wallets (`kol`, `smart`), buy sizes, exits, and wallets to include or leave out. `get_signals` also filters by `min_value` and token age, `get_signal_history` by `min_win_rate`.
+- `get_leaderboard` takes `cursor` for paging.
+- `csid_competitions` shows the chains, the requirements and the prize pool, and takes `only` (winners or qualified) and `offset`.
+- `get_almost_bonded_tokens` takes `max_progress`. `min_tier` accepts the documented tiers only: `unrated` and `rugger` are rejected.
+- Fixed choices (chain, wallet type, period, sort, tier and more) are listed as an enum in the tool schemas, so assistants pick a valid value.
+- Elysium and market cap on every chain in the server instructions and `get_started`. Elysium is also named for the CabalSpy ID KOL and callout tools.
+- `hours` in `get_signals` goes up to 48 and `days` in `get_deployer_history` up to 120, which is what they always returned.
+- Corrected texts: `get_token_stats` returns market cap and price on every chain, the free key has 1,000 requests a month, bond-based dev tiers exist on Solana, BNB Chain and Robinhood Chain.
+- `package.json` holds metadata only; the Node build it described is no longer in this repository.
 
 ## 2.9.0 — 2026-12-15
 
