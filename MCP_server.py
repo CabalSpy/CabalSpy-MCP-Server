@@ -56,7 +56,7 @@ DEMO_KEY = os.environ.get("CABALSPY_DEMO_KEY", "demo")
 #: CabalSpy API; the key's account needs a CabalSpy ID instance.
 CSID_API_BASE = os.environ.get("CSID_API_BASE", "https://api-id.cabalspy.xyz")
 TIMEOUT = 30.0
-VERSION = "2.9.0"
+VERSION = "2.10.0"
 
 PRICING_URL = "https://www.cabalspy.xyz/pricing/"
 DASHBOARD_URL = "https://apidashboard.cabalspy.xyz/"
@@ -111,7 +111,9 @@ mcp = FastMCP(
         "get_deployer_* tools and get_token_deployer cover token creators (devs): their tier, "
         "how often their launches migrate, their own trades and fees, and a leaderboard of "
         "the best devs (solana, bnb, base, eth, rh), how a rating developed over time, dev wallets "
-        "linked by funding and launch statistics per chain. get_almost_bonded_tokens lists tokens "
+        "linked by funding and launch statistics per chain. They cover 380,000+ deployer wallets "
+        "and 2.7M+ launches. Tiers based on bonds exist on solana, bnb and rh only; on base and "
+        "eth a dev is unrated or rugger. get_almost_bonded_tokens lists tokens "
         "close to completing their curve.\n\n"
         "Each user supplies their own CabalSpy API key, either through the 'X-CabalSpy-Key' "
         "header or as an 'api_key' query parameter on the connection URL. Without a key the "
@@ -119,7 +121,7 @@ mcp = FastMCP(
         "minutes, at most 5 rows per list. Demo results carry a 'demo' block; say so when "
         "you present them, because they are not live. If a tool returns an auth error or "
         "'demo_limit_reached', call 'get_started' for a free test key.\n\n"
-        "Three things worth knowing before interpreting results:\n"
+        "Four things worth knowing before interpreting results:\n"
         "1. Token tools return market cap and price on every chain. Unrealized PnL and entry "
         "market cap can be null outside Solana; realized PnL, invested amounts and "
         "holdings work everywhere.\n"
@@ -280,8 +282,8 @@ def _caller_ip(ctx: Context | None) -> str | None:
 _DEMO_LIMIT = {
     "error": "demo_limit_reached",
     "message": (
-        "The public demo allows 20 requests per IP per day. Get a free test key with 1000 "
-        "real-time requests at no cost, then set it as 'X-CabalSpy-Key' — call "
+        "The public demo allows 20 requests per IP per day. Get a free test key with "
+        "1,000 real-time requests a month at no cost, then set it as 'X-CabalSpy-Key' — call "
         "'get_started' for the details."
     ),
     "get_test_key": DASHBOARD_URL,
@@ -291,8 +293,8 @@ _DEMO_LIMIT = {
 _AUTH_FAILED = {
     "error": "auth_failed",
     "message": (
-        "The CabalSpy API key is invalid or out of credits. Get a free test key with 1000 "
-        "requests, or view the plans — call 'get_started' for the links."
+        "The CabalSpy API key is invalid or out of credits. Get a free test key with "
+        "1,000 requests a month, or view the plans — call 'get_started' for the links."
     ),
     "get_test_key": DASHBOARD_URL,
     "pricing": PRICING_URL,
@@ -478,16 +480,25 @@ def _check_type(chain: str, wallet_type: str | None) -> dict | None:
 # model reads when deciding how to fill an argument. A description buried in the
 # docstring does not: it becomes prose about the tool, not about the parameter.
 
-ChainArg = Annotated[str, Field(description=(
+# Fixed choices are listed as an enum in the schema, so a model picks a valid value.
+# The type stays str on purpose: a wrong value then reaches the tool, which answers
+# with the allowed values instead of a bare validation error.
+
+
+def _enum(*values: str) -> dict[str, Any]:
+    return {"enum": list(values)}
+
+
+ChainArg = Annotated[str, Field(json_schema_extra=_enum(*CHAINS), description=(
     "Blockchain. One of: solana, bnb, base, eth, rh, elysium. solana has kol, smart and whale "
     "wallets; bnb, base, eth, rh and elysium have kol and smart. elysium is the Hyperliquid L2 (gas token HYPE). rh is Robinhood "
     "Chain, an Ethereum L2."
 ))]
-WalletTypeArg = Annotated[str, Field(description=(
+WalletTypeArg = Annotated[str, Field(json_schema_extra=_enum("kol", "smart", "whale"), description=(
     "Wallet type. kol is a Key Opinion Leader, an influencer whose calls move markets. "
     "smart is a wallet selected for its track record. whale is a large holder, Solana only."
 ))]
-OptionalWalletTypeArg = Annotated[str, Field(description=(
+OptionalWalletTypeArg = Annotated[str, Field(json_schema_extra=_enum("", "kol", "smart", "whale"), description=(
     "Restrict to one wallet type: kol, smart or whale. Leave empty to merge all types "
     "the chain has."
 ))]
@@ -500,7 +511,7 @@ MintArg = Annotated[str, Field(description=(
 OptionalMintArg = Annotated[str, Field(description=(
     "Restrict the result to a single token. Leave empty for all tokens."
 ))]
-PeriodArg = Annotated[str, Field(description=(
+PeriodArg = Annotated[str, Field(json_schema_extra=_enum("6h", "1d", "7d", "30d"), description=(
     "Statistics window: 6h, 1d, 7d or 30d. Longer windows return far more data and get "
     "trimmed harder, so prefer the shortest window that answers the question."
 ))]
@@ -524,8 +535,8 @@ HoursArg = Annotated[int, Field(ge=1, le=24, description=(
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_started() -> dict[str, Any]:
     """
-    How to use CabalSpy: the keyless demo, where to get a free API key (1000
-    requests, no cost), pricing, documentation, and what the data covers. Call
+    How to use CabalSpy: the keyless demo, where to get a free API key (1,000
+    requests a month, no cost), pricing, documentation, and what the data covers. Call
     this first if you do not have a key yet, or if another tool returned an auth
     error or 'demo_limit_reached'.
     """
@@ -546,7 +557,7 @@ async def get_started() -> dict[str, Any]:
             "websocket": "wss://demo-api.cabalspy.xyz/ws",
         },
         "free_test_key": {"url": DASHBOARD_URL,
-                          "details": "Create a free test key with 1000 requests at no cost."},
+                          "details": "Create a free test key with 1,000 requests a month at no cost."},
         "pricing": PRICING_URL,
         "docs": DOCS_URL,
         "website": WEBSITE_URL,
@@ -701,6 +712,7 @@ async def get_wallet_tracker(blockchain: ChainArg, address: AddressArg,
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_leaderboard(blockchain: ChainArg, wallet_type: WalletTypeArg = "kol",
                           period: PeriodArg = "1d", limit: LimitArg = 20,
+                          cursor: CursorArg = "",
                           ctx: Context = None) -> dict[str, Any]:
     """
     Ranks the KOL, smart money or whale wallets CabalSpy tracks on one chain by
@@ -709,7 +721,8 @@ async def get_leaderboard(blockchain: ChainArg, wallet_type: WalletTypeArg = "ko
     (native and USD, plus percent), win rate over closed positions, buy and sell
     counts, volume and average hold time. Use for "most active Solana KOLs today"
     or "top whales this week"; to rank by profit read realized_pnl_usd in the
-    result or use get_analytics with mode top_performers.
+    result or use get_analytics with mode top_performers. For the next page pass
+    pagination.next_cursor as cursor.
 
     Not for CabalSpy ID users: csid_leaderboard ranks traders who signed in with
     CabalSpy ID, csid_platform_leaderboard ranks a white-label platform's own
@@ -720,7 +733,7 @@ async def get_leaderboard(blockchain: ChainArg, wallet_type: WalletTypeArg = "ko
         return bad
     return await _request("GET", "/v1/wallet/leaderboard", ctx,
                           {"blockchain": blockchain, "type": wallet_type,
-                           "period": period, "limit": limit})
+                           "period": period, "limit": limit, "cursor": cursor})
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
@@ -872,8 +885,9 @@ async def get_token_stats(blockchain: ChainArg, mint: MintArg,
     individual traders with their positions. The main tool for "is anyone notable
     in this token".
 
-    Note that market cap in USD comes back empty on this endpoint even for Solana;
-    get_token_holders reports it.
+    Market cap and price come back on every chain; market_cap_source says whether
+    the value is live or taken from the last tracked trade. Unrealized PnL can be
+    null outside Solana.
 
     blockchain: solana, bnb, base, eth, rh or elysium
     mint: token mint address on Solana, contract address on the EVM chains
@@ -1062,21 +1076,62 @@ async def get_activity_metrics(blockchain: ChainArg, wallet_type: WalletTypeArg 
     return {"count": count, "volume": volume}
 
 
+KolThresholdArg = Annotated[str, Field(description=(
+    "How many KOL wallets must have bought: up to 3 comma separated counts, e.g. '3' or "
+    "'2,3,5'. Switches to exact thresholds instead of min_wallets."))]
+SmartThresholdArg = Annotated[str, Field(description=(
+    "Same as kol for smart money wallets, e.g. '2'. Combine both to ask for KOLs and smart "
+    "money on the same token."))]
+MinBuyArg = Annotated[float, Field(ge=0, description=(
+    "Only count wallets of this type that bought at least this much, in the native currency. 0 for all."))]
+MaxBuyArg = Annotated[float, Field(ge=0, description=(
+    "Only count wallets of this type that bought at most this much, in the native currency. 0 for all."))]
+ExitThresholdArg = Annotated[str, Field(description=(
+    "Flag an exit when only this many wallets of this type still hold: up to 2 comma "
+    "separated counts in descending order, e.g. '2,1'."))]
+IncludeWalletsArg = Annotated[str, Field(description=(
+    "Comma separated wallet addresses. Only these wallets count."))]
+ExcludeWalletsArg = Annotated[str, Field(description=(
+    "Comma separated wallet addresses that never count."))]
+
+
+def _signal_filters(**filters: Any) -> dict:
+    """Drops filters left at their default. Any of them switches the API to exact thresholds,
+    so sending a zero would change the result."""
+    return {k: v for k, v in filters.items() if v}
+
+
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_signals(
     blockchain: ChainArg,
     wallet_type: WalletTypeArg = "kol",
-    mode: Annotated[str, Field(description=(
+    mode: Annotated[str, Field(json_schema_extra=_enum("cluster", "entry", "exit"), description=(
         "cluster means several wallets bought the same token, the strongest signal. "
         "entry marks fresh positions. exit marks wallets selling out."))] = "cluster",
-    hours: Annotated[int, Field(ge=1, le=168, description=(
-        "Observation window in hours."))] = 6,
+    hours: Annotated[int, Field(ge=1, le=48, description=(
+        "Observation window in hours. The server caps this at 48."))] = 6,
     min_wallets: Annotated[int, Field(ge=0, le=50, description=(
         "Minimum wallets in a cluster. Higher means fewer but stronger signals. "
         "0 uses the server default of 3."))] = 0,
     min_win_rate: Annotated[float, Field(ge=0, le=100, description=(
         "Only count wallets above this historical win rate, 0 to 100. 0 disables it."))] = 0,
     limit: LimitArg = 15,
+    min_value: Annotated[float, Field(ge=0, description=(
+        "Modes entry and exit only: smallest trade value in the native currency. 0 for all."))] = 0,
+    min_token_age: Annotated[float, Field(ge=0, description=(
+        "Only tokens at least this many hours old. 0 for all."))] = 0,
+    max_token_age: Annotated[float, Field(ge=0, description=(
+        "Only tokens at most this many hours old. 0 for all."))] = 0,
+    kol: KolThresholdArg = "",
+    smart: SmartThresholdArg = "",
+    kol_min_buy: MinBuyArg = 0,
+    kol_max_buy: MaxBuyArg = 0,
+    kol_exit: ExitThresholdArg = "",
+    smart_min_buy: MinBuyArg = 0,
+    smart_max_buy: MaxBuyArg = 0,
+    smart_exit: ExitThresholdArg = "",
+    include_wallets: IncludeWalletsArg = "",
+    exclude_wallets: ExcludeWalletsArg = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1089,6 +1144,9 @@ async def get_signals(
     I be looking at right now". To see how past signals looked use
     get_signal_history; to dig into one token use get_token_stats.
 
+    For your own rules set kol and/or smart ("3 KOLs and 2 smart money wallets"),
+    buy sizes, exits, token age or a list of wallets.
+
     Only the first page is reachable: the endpoint reports that more exist but
     returns no usable cursor, so raise limit rather than paginate.
     """
@@ -1098,8 +1156,13 @@ async def get_signals(
               "hours": hours, "limit": limit}
     if min_wallets:
         params["min_wallets"] = min_wallets
-    if min_win_rate:
-        params["min_win_rate"] = min_win_rate
+    if min_value:
+        params["min_value"] = min_value
+    params |= _signal_filters(
+        kol=kol, smart=smart, kol_min_buy=kol_min_buy, kol_max_buy=kol_max_buy, kol_exit=kol_exit,
+        smart_min_buy=smart_min_buy, smart_max_buy=smart_max_buy, smart_exit=smart_exit,
+        include_wallets=include_wallets, exclude_wallets=exclude_wallets, min_win_rate=min_win_rate,
+        min_token_age=min_token_age, max_token_age=max_token_age)
     # Signals nest deeply: fewer entries, more room per entry.
     return await _request("GET", "/v1/signals", ctx, params, max_items=6)
 
@@ -1108,11 +1171,23 @@ async def get_signals(
 async def get_signal_history(
     blockchain: ChainArg,
     wallet_type: WalletTypeArg = "kol",
-    days: Annotated[str, Field(description=(
+    days: Annotated[str, Field(json_schema_extra=_enum("7", "30", "90", "all"), description=(
         "How far back to look: 7, 30, 90 or all."))] = "30",
-    mode: Annotated[str, Field(description=(
+    mode: Annotated[str, Field(json_schema_extra=_enum("", "cluster", "entry", "exit"), description=(
         "Restrict to cluster, entry or exit. Leave empty for every mode."))] = "",
     limit: LimitArg = 25,
+    kol: KolThresholdArg = "",
+    smart: SmartThresholdArg = "",
+    kol_min_buy: MinBuyArg = 0,
+    kol_max_buy: MaxBuyArg = 0,
+    kol_exit: ExitThresholdArg = "",
+    smart_min_buy: MinBuyArg = 0,
+    smart_max_buy: MaxBuyArg = 0,
+    smart_exit: ExitThresholdArg = "",
+    include_wallets: IncludeWalletsArg = "",
+    exclude_wallets: ExcludeWalletsArg = "",
+    min_win_rate: Annotated[float, Field(ge=0, le=100, description=(
+        "Only count wallets above this win rate, 0 to 100. 0 disables it."))] = 0,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1122,14 +1197,17 @@ async def get_signal_history(
     performed afterwards: to judge outcomes, feed the mints to compare_tokens or
     get_token_stats. Use for how often a kind of signal fires and on which
     tokens. For signals firing right now use get_signals. Only the first page is
-    reachable; pagination.total gives the full count.
+    reachable; pagination.total gives the full count. To test your own rules set
+    kol and/or smart, buy sizes, exits or a list of wallets.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
-    return await _request("GET", "/v1/signals/history", ctx,
-                          {"blockchain": blockchain, "type": wallet_type,
-                           "days": days, "mode": mode, "limit": limit},
-                          max_items=min(limit, 8))
+    params = {"blockchain": blockchain, "type": wallet_type, "days": days, "mode": mode, "limit": limit}
+    params |= _signal_filters(
+        kol=kol, smart=smart, kol_min_buy=kol_min_buy, kol_max_buy=kol_max_buy, kol_exit=kol_exit,
+        smart_min_buy=smart_min_buy, smart_max_buy=smart_max_buy, smart_exit=smart_exit,
+        include_wallets=include_wallets, exclude_wallets=exclude_wallets, min_win_rate=min_win_rate)
+    return await _request("GET", "/v1/signals/history", ctx, params, max_items=min(limit, 8))
 
 
 CALL_CHAINS = ["solana", "bnb", "eth", "rh"]
@@ -1188,7 +1266,7 @@ async def get_calls(
 
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_call_stats(
-    period: Annotated[str, Field(description="1d, 7d, 30d or 90d.")] = "7d",
+    period: Annotated[str, Field(json_schema_extra=_enum("1d", "7d", "30d", "90d"), description="1d, 7d, 30d or 90d.")] = "7d",
     blockchain: Annotated[str, Field(description=(
         "Comma separated chains: solana, bnb, eth, rh. Empty for all chains."))] = "",
     tier: Annotated[str, Field(description=(
@@ -1222,7 +1300,7 @@ async def get_call_stats(
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_analytics(
     blockchain: ChainArg,
-    mode: Annotated[str, Field(description=(
+    mode: Annotated[str, Field(json_schema_extra=_enum("volume_trend", "most_traded", "win_rate", "top_performers"), description=(
         "volume_trend shows activity over time. most_traded lists the tokens getting the "
         "most attention. win_rate gives the distribution of outcomes. top_performers ranks "
         "wallets by profit."))],
@@ -1262,10 +1340,12 @@ async def get_analytics(
 
 DEPLOYER_CHAINS = ["solana", "bnb", "base", "eth", "rh"]
 DEPLOYER_TIERS = ["elite", "good", "moderate", "rising", "cold", "new", "unrated", "rugger"]
+DEPLOYER_MIN_TIERS = ["all", "elite", "good", "moderate", "rising", "cold", "new"]
+DEPLOYER_TOKEN_STATUSES = ["all", "migrated", "bonding", "unconfirmed", "unknown", "no_curve", "no_launchpad"]
 DEPLOYER_EVENTS = ["launch", "migration", "dev_buy", "dev_sell", "dev_transfer_in",
                    "dev_transfer_out", "fee_claim"]
 
-DeployerChainArg = Annotated[str, Field(description=(
+DeployerChainArg = Annotated[str, Field(json_schema_extra=_enum(*DEPLOYER_CHAINS), description=(
     "Blockchain: solana, bnb, base, eth or rh. Deployer data is not available on elysium."))]
 DeployerArg = Annotated[str, Field(description=(
     "The deployer wallet, the wallet that created the tokens. Base58 on Solana, 0x hex on EVM."))]
@@ -1292,7 +1372,9 @@ async def get_deployer_profile(blockchain: DeployerChainArg, address: DeployerAr
 
     Use for "is this dev any good", "does this deployer rug", "how often do this
     dev's coins bond". Tiers: elite (5+ migrations, 40%+ bond rate), good,
-    moderate, rising, cold, new, unrated (no launchpad launches). Every bond is
+    moderate, rising, cold, new, unrated (no launches on a launchpad whose curve
+    can be checked on chain), rugger. Elite to new exist on solana, bnb and rh; on
+    base and eth a dev is unrated or rugger. Every bond is
     proven on chain (bonding.verified, bonding.migration_tx); a bond the chain
     does not confirm is not counted. Launchpads that start tokens straight in a
     DEX pool (Zora, Clanker, Bankr, long.xyz) have no bond: status no_curve,
@@ -1321,7 +1403,7 @@ async def get_deployer_profile(blockchain: DeployerChainArg, address: DeployerAr
 async def get_deployer_tokens(
     blockchain: DeployerChainArg,
     address: DeployerArg,
-    status: Annotated[str, Field(description=(
+    status: Annotated[str, Field(json_schema_extra=_enum(*DEPLOYER_TOKEN_STATUSES), description=(
         "all, migrated, bonding, unconfirmed, unknown (curve cannot be checked), no_curve or no_launchpad."))] = "all",
     limit: Annotated[int, Field(ge=1, le=100, description="Tokens per page. At most 12 are returned at once; go on with the cursor.")] = 10,
     cursor: CursorArg = "",
@@ -1342,7 +1424,7 @@ async def get_deployer_tokens(
     """
     if bad := _check_deployer_chain(blockchain):
         return bad
-    if bad := _check_choice(status, ["all", "migrated", "bonding", "unconfirmed", "unknown", "no_curve", "no_launchpad"], "status"):
+    if bad := _check_choice(status, DEPLOYER_TOKEN_STATUSES, "status"):
         return bad
     return await _request("GET", "/v1/deployers/tokens", ctx,
                           {"blockchain": blockchain, "address": address, "status": status,
@@ -1400,9 +1482,9 @@ async def get_token_deployer(blockchain: DeployerChainArg, mint: MintArg,
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_deployer_leaderboard(
     blockchain: DeployerChainArg,
-    sort: Annotated[str, Field(description=(
+    sort: Annotated[str, Field(json_schema_extra=_enum("tier", "migrated", "bond_rate", "recent"), description=(
         "tier (tier first, then migrations), migrated, bond_rate or recent (latest bond)."))] = "tier",
-    period: Annotated[str, Field(description=(
+    period: Annotated[str, Field(json_schema_extra=_enum("7d", "30d", "90d", "all"), description=(
         "7d, 30d, 90d or all. Only devs who launched in the period are ranked."))] = "30d",
     tier: Annotated[str, Field(description=(
         "Comma separated tiers to include, e.g. elite,good. Empty for all."))] = "",
@@ -1434,8 +1516,8 @@ async def get_deployer_leaderboard(
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_deployer_feed(
     blockchain: DeployerChainArg,
-    event: Annotated[str, Field(description="all, launch or migration.")] = "all",
-    min_tier: Annotated[str, Field(description=(
+    event: Annotated[str, Field(json_schema_extra=_enum("all", "launch", "migration"), description="all, launch or migration.")] = "all",
+    min_tier: Annotated[str, Field(json_schema_extra=_enum(*DEPLOYER_MIN_TIERS), description=(
         "Only devs at this tier or better: elite, good, moderate, rising, cold, new. "
         "all for everyone."))] = "all",
     include_instant: Annotated[bool, Field(description=(
@@ -1462,7 +1544,7 @@ async def get_deployer_feed(
         return bad
     if bad := _check_choice(event, ["all", "launch", "migration"], "event"):
         return bad
-    if bad := _check_choice(min_tier, ["all", "elite", "good", "moderate", "rising", "cold", "new"], "min_tier"):
+    if bad := _check_choice(min_tier, DEPLOYER_MIN_TIERS, "min_tier"):
         return bad
     return await _request("GET", "/v1/deployers/feed", ctx,
                           {"blockchain": blockchain, "event": event, "min_tier": min_tier,
@@ -1473,15 +1555,16 @@ async def get_deployer_feed(
 
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_almost_bonded_tokens(
-    blockchain: Annotated[str, Field(description="solana, bnb or rh.")],
+    blockchain: Annotated[str, Field(json_schema_extra=_enum("solana", "bnb", "rh"), description="solana, bnb or rh.")],
     min_progress: Annotated[float, Field(ge=60, le=99, description="Lowest curve progress in percent.")] = 80,
-    min_tier: Annotated[str, Field(description="Only tokens of devs at this tier or better: elite, good, moderate, rising, cold, new. all for everyone.")] = "all",
-    sort: Annotated[str, Field(description="progress, velocity (fastest first), eta (soonest first) or newest.")] = "progress",
+    min_tier: Annotated[str, Field(json_schema_extra=_enum(*DEPLOYER_MIN_TIERS), description="Only tokens of devs at this tier or better: elite, good, moderate, rising, cold, new. all for everyone.")] = "all",
+    sort: Annotated[str, Field(json_schema_extra=_enum("progress", "velocity", "eta", "newest"), description="progress, velocity (fastest first), eta (soonest first) or newest.")] = "progress",
     include_stalled: Annotated[bool, Field(description="Also list tokens whose curve has not moved for 5 minutes.")] = True,
     launchpad: Annotated[str, Field(description="Comma separated launchpads, e.g. pumpfun. Empty for all.")] = "",
     max_age_minutes: Annotated[int, Field(ge=0, description="Only tokens launched within this many minutes. 0 for all.")] = 0,
     min_velocity: Annotated[float, Field(ge=0, le=100, description="Lowest speed in percentage points per minute. 0 for all.")] = 0,
     limit: Annotated[int, Field(ge=1, le=100, description="How many tokens.")] = 15,
+    max_progress: Annotated[float, Field(ge=0, le=100, description="Highest curve progress in percent. 0 for no limit.")] = 0,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1496,19 +1579,20 @@ async def get_almost_bonded_tokens(
         return bad
     if bad := _check_choice(sort, ["progress", "velocity", "eta", "newest"], "sort"):
         return bad
-    if bad := _check_choice(min_tier, ["all", *DEPLOYER_TIERS], "min_tier"):
+    if bad := _check_choice(min_tier, DEPLOYER_MIN_TIERS, "min_tier"):
         return bad
     return await _request("GET", "/v1/tokens/almost-bonded", ctx,
                           {"blockchain": blockchain, "min_progress": min_progress, "min_tier": min_tier, "sort": sort,
                            "include_stalled": "true" if include_stalled else "false", "limit": limit,
                            **({"launchpad": launchpad} if launchpad else {}), **({"max_age_minutes": max_age_minutes} if max_age_minutes else {}),
-                           **({"min_velocity": min_velocity} if min_velocity else {})}, max_items=limit)
+                           **({"min_velocity": min_velocity} if min_velocity else {}),
+                           **({"max_progress": max_progress} if max_progress else {})}, max_items=limit)
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_deployer_history(
     blockchain: DeployerChainArg, address: DeployerArg,
-    days: Annotated[int, Field(ge=1, le=365, description="How many days back.")] = 30,
+    days: Annotated[int, Field(ge=1, le=120, description="How many days back, at most 120. For an older day use date.")] = 30,
     date: Annotated[str, Field(description="Optional day like 2026-12-01: returns only the record as of the end of that day.")] = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -1521,7 +1605,7 @@ async def get_deployer_history(
     if bad := _check_deployer_chain(blockchain):
         return bad
     out = await _request("GET", "/v1/deployers/history", ctx,
-                         {"blockchain": blockchain, "address": address, "days": min(days, 120), "date": date}, max_items=days)
+                         {"blockchain": blockchain, "address": address, "days": days, "date": date}, max_items=days)
     if isinstance(out.get("history"), list):
         out["history"].reverse()                     # newest day first
     return out
@@ -1549,9 +1633,9 @@ async def get_linked_deployers(
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_deployer_best_tokens(
     blockchain: DeployerChainArg,
-    period: Annotated[str, Field(description="Bonded within 7d, 30d, 90d or all.")] = "7d",
+    period: Annotated[str, Field(json_schema_extra=_enum("7d", "30d", "90d", "all"), description="Bonded within 7d, 30d, 90d or all.")] = "7d",
     tier: Annotated[str, Field(description="Comma separated dev tiers: elite, good, moderate, rising, or all.")] = "elite,good",
-    sort: Annotated[str, Field(description="ath (highest market cap), multiple (ATH against the start) or after_bond (peak against the bond).")] = "ath",
+    sort: Annotated[str, Field(json_schema_extra=_enum("ath", "multiple", "after_bond"), description="ath (highest market cap), multiple (ATH against the start) or after_bond (peak against the bond).")] = "ath",
     include_rugged: Annotated[bool, Field(description="Also list tokens that rugged later.")] = False,
     limit: Annotated[int, Field(ge=1, le=100, description="How many tokens.")] = 15,
     ctx: Context = None,
@@ -1575,7 +1659,7 @@ async def get_deployer_best_tokens(
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_deployer_stats(
     blockchain: DeployerChainArg,
-    period: Annotated[str, Field(description="Tokens launched within 24h, 7d, 30d or all.")] = "7d",
+    period: Annotated[str, Field(json_schema_extra=_enum("24h", "7d", "30d", "all"), description="Tokens launched within 24h, 7d, 30d or all.")] = "7d",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1797,20 +1881,20 @@ XIdArg = Annotated[str, Field(description=(
 CsidAddressArg = Annotated[str, Field(description=(
     "A wallet address (Solana base58 or 0x EVM). Returns the person who verified it."
 ))]
-OptionalChainArg = Annotated[str, Field(description=(
-    "Restrict to one blockchain: solana, bnb, base, eth or rh. Leave empty for all."
+OptionalChainArg = Annotated[str, Field(json_schema_extra=_enum("", *CHAINS), description=(
+    "Restrict to one blockchain: solana, bnb, base, eth, rh or elysium. Leave empty for all."
 ))]
 ThesisLimitArg = Annotated[int, Field(ge=1, le=25, description=(
     "How many theses to return (1-25, default 10)."
 ))]
-StanceArg = Annotated[str, Field(description=(
+StanceArg = Annotated[str, Field(json_schema_extra=_enum("", "bull", "bear"), description=(
     "Only bullish ('bull') or bearish ('bear') theses. Leave empty for all, including "
     "neutral ones."
 ))]
-ThesisSortArg = Annotated[str, Field(description=(
+ThesisSortArg = Annotated[str, Field(json_schema_extra=_enum("new", "top"), description=(
     "'new' (newest first, default) or 'top' (most liked first)."
 ))]
-ThesisScopeArg = Annotated[str, Field(description=(
+ThesisScopeArg = Annotated[str, Field(json_schema_extra=_enum("global", "instance"), description=(
     "'global' (default): theses posted on every platform that uses CabalSpy ID. "
     "'instance': only theses written on your own CabalSpy ID instance."
 ))]
@@ -1927,7 +2011,7 @@ async def csid_kols(chain: OptionalChainArg = "",
     verified on Base?" or to get wallets of verified influencers. For performance
     rankings of tracked KOL wallets use get_leaderboard instead.
 
-    chain: solana, bnb, base, eth or rh — only KOLs with a wallet verified there.
+    chain: solana, bnb, base, eth, rh or elysium — only KOLs with a wallet verified there.
     """
     if chain and (bad := _check_chain(chain, "chain")):
         return bad
@@ -2125,13 +2209,13 @@ async def csid_thesis(thesis_id: Annotated[str, Field(description=(
 
 @tool(annotations=READ_ONLY, structured_output=True)
 async def csid_leaderboard(blockchain: ChainArg, period: PeriodArg = "7d",
-                           sort: Annotated[str, Field(description=(
+                           sort: Annotated[str, Field(json_schema_extra=_enum(*CSID_SORTS), description=(
                                "volume (default), pnl (native currency), pnl_usd, win_rate or "
                                "trades."))] = "volume",
                            limit: Annotated[int, Field(ge=1, le=50, description=(
                                "How many traders (1-50, default 10)."))] = 10,
                            cursor: CursorArg = "",
-                           scope: Annotated[str, Field(description=(
+                           scope: Annotated[str, Field(json_schema_extra=_enum("instance", "global"), description=(
                                "'instance' (default): the users of your CabalSpy ID instance. "
                                "'global': every CabalSpy ID user, Enterprise plan only."))] = "instance",
                            instance: InstanceArg = "", ctx: Context = None) -> dict[str, Any]:
@@ -2265,7 +2349,7 @@ async def csid_platform_user(external_id: ExternalIdArg, period: PeriodArg = "7d
 
 @tool(annotations=READ_ONLY, structured_output=True)
 async def csid_platform_leaderboard(blockchain: ChainArg, period: PeriodArg = "7d",
-                                    sort: Annotated[str, Field(description=(
+                                    sort: Annotated[str, Field(json_schema_extra=_enum(*CSID_SORTS), description=(
                                         "pnl_usd (default), pnl (native currency), volume, "
                                         "win_rate or trades."))] = "pnl_usd",
                                     limit: Annotated[int, Field(ge=1, le=50, description=(
@@ -2322,22 +2406,36 @@ async def csid_platform_leaderboard(blockchain: ChainArg, period: PeriodArg = "7
     return _compact(result)
 
 
+def _next_offset(payload: dict, offset: int, shown: int) -> int | None:
+    """Where the next page starts, or None on the last page."""
+    total = (payload.get("pagination") or {}).get("total")
+    return offset + shown if shown and isinstance(total, int) and offset + shown < total else None
+
+
 @tool(annotations=READ_ONLY, structured_output=True)
 async def csid_competitions(competition_id: Annotated[str, Field(description=(
                                 "A competition id from a previous call. Empty lists your "
                                 "competitions; set it for the rules and the standings."))] = "",
-                            status: Annotated[str, Field(description=(
+                            status: Annotated[str, Field(json_schema_extra=_enum("", *COMPETITION_STATUSES), description=(
                                 "When listing: scheduled, waiting, running, ended or cancelled. "
                                 "Empty lists all."))] = "",
                             limit: Annotated[int, Field(ge=1, le=50, description=(
                                 "How many competitions or standings rows (1-50, default 10)."))] = 10,
-                            instance: InstanceArg = "", ctx: Context = None) -> dict[str, Any]:
+                            instance: InstanceArg = "",
+                            only: Annotated[str, Field(json_schema_extra=_enum("", "winners", "qualified"), description=(
+                                "Standings only. winners: who gets a prize as things stand. "
+                                "qualified: ranked traders who meet the requirements. Empty for all."))] = "",
+                            offset: Annotated[int, Field(ge=0, description=(
+                                "How many competitions or standings rows to skip, for the next page."))] = 0,
+                            ctx: Context = None) -> dict[str, Any]:
     """
     Competitions of YOUR platform (white-label): without competition_id the list
     (name, kind, chain, metric, status, start and end, participants); with it the
     rules, every rule change and the current standings with your own user ids
     (standings are recomputed every 5 minutes, final once ended). Use for "Who is
-    leading the competition?" or "Which competitions are running?".
+    leading the competition?", "Who wins a prize right now?" (only=winners) or
+    "Which competitions are running?". A competition with a prize pool shows the
+    prize of each place. next_offset is set while there are more rows.
 
     'kind' is 'trading' (ranked on trades: pnl_usd, pnl, volume, trades, win_rate;
     min_trades / min_volume_usd) or 'callouts' (ranked on the callouts made during
@@ -2349,22 +2447,26 @@ async def csid_competitions(competition_id: Annotated[str, Field(description=(
     """
     if status and (bad := _check_choice(status, COMPETITION_STATUSES, "status")):
         return bad
+    if only and (bad := _check_choice(only, ["winners", "qualified"], "only")):
+        return bad
     if not _has_own_key(ctx):
         return _CSID_NEEDS_KEY
     inst = _resolve_instance(ctx, instance)
-    keep = ("id", "name", "kind", "chain", "metric", "status", "starts_at", "ends_at", "ended_at",
+    keep = ("id", "name", "kind", "chain", "chains", "metric", "status", "starts_at", "ends_at", "ended_at",
             "participants", "min_participants", "max_participants", "min_trades",
             "min_volume_usd", "min_callouts", "hit_x", "wallet_trust", "enrollment", "late_join",
-            "prizes", "rules_version")
+            "prizes", "qualification", "prize_pool", "rules_version")
     if not competition_id.strip():
         payload, error = await _call("GET", "/v1/competitions", ctx,
-                                     {"status": status, "limit": limit, "instance": inst},
+                                     {"status": status, "limit": limit, "offset": offset or "", "instance": inst},
                                      base=CSID_API_BASE, csid=True)
         if error:
             return error
         items = [_drop_empty({k: c.get(k) for k in keep}) for c in payload.get("data") or []]
         result: dict[str, Any] = {"total": (payload.get("pagination") or {}).get("total"),
                                   "competitions": items}
+        if nxt := _next_offset(payload, offset, len(items)):
+            result["next_offset"] = nxt
         if not items:
             result["note"] = ("No competitions yet. They are created through the Data API: "
                               f"{CSID_WHITE_LABEL_DOCS_URL}")
@@ -2379,14 +2481,18 @@ async def csid_competitions(competition_id: Annotated[str, Field(description=(
     if c.get("changes"):
         result["changes"] = c["changes"]
     payload, error = await _call("GET", "/v1/competitions/standings", ctx,
-                                 {"id": cid, "limit": limit, "instance": inst},
+                                 {"id": cid, "limit": limit, "only": only, "offset": offset or "", "instance": inst},
                                  base=CSID_API_BASE, csid=True)
     if error:
         return error
     s = payload.get("data") or {}
     result["standings_updated_at"] = s.get("updated_at")
     result["final"] = s.get("final")
+    if s.get("prize_pool"):
+        result["prize_pool_now"] = s["prize_pool"]
     result["standings"] = s.get("standings") or []
+    if nxt := _next_offset(payload, offset, len(result["standings"])):
+        result["next_offset"] = nxt
     return _compact(result)
 
 
@@ -2467,8 +2573,8 @@ def _check_callout_user(external_id: str, csid_id: str) -> dict | None:
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
-async def csid_callouts(chain: Annotated[str, Field(description=(
-                            "Only callouts on this blockchain: solana, bnb, base, eth or rh. "
+async def csid_callouts(chain: Annotated[str, Field(json_schema_extra=_enum("", *CHAINS), description=(
+                            "Only callouts on this blockchain: solana, bnb, base, eth, rh or elysium. "
                             "Required together with mint. Leave empty for all chains."))] = "",
                         mint: Annotated[str, Field(description=(
                             "Only callouts of this token (mint on Solana, contract on EVM); "
@@ -2523,9 +2629,9 @@ async def csid_callouts(chain: Annotated[str, Field(description=(
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
-async def csid_callout_leaderboard(period: Annotated[str, Field(description=(
+async def csid_callout_leaderboard(period: Annotated[str, Field(json_schema_extra=_enum(*CALLOUT_PERIODS), description=(
                                        "Callouts made in the last 6h, 1d, 7d (default) or 30d."))] = "7d",
-                                   sort: Annotated[str, Field(description=(
+                                   sort: Annotated[str, Field(json_schema_extra=_enum(*CALLOUT_SORTS), description=(
                                        "avg_peak_x (default), best_peak_x, sum_peak_x, hit_rate, "
                                        "callouts or median_peak_x."))] = "avg_peak_x",
                                    chain: OptionalChainArg = "",
@@ -2671,7 +2777,7 @@ def _slim_copy_setting(row: dict) -> dict:
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
-async def csid_copy_trading(view: Annotated[str, Field(description=(
+async def csid_copy_trading(view: Annotated[str, Field(json_schema_extra=_enum(*COPY_VIEWS), description=(
                                 "'instructions' (default): the copy instructions sent to your "
                                 "platform, newest first. 'settings': one user's copy settings per "
                                 "trader in their Trade Feed (needs external_id or csid_id)."))] = "instructions",
@@ -2681,7 +2787,7 @@ async def csid_copy_trading(view: Annotated[str, Field(description=(
                             csid_id: Annotated[str, Field(description=(
                                 "Only this user: their CabalSpy ID user id (UUID). Pass external_id "
                                 "or csid_id, not both; required for view=settings."))] = "",
-                            status: Annotated[str, Field(description=(
+                            status: Annotated[str, Field(json_schema_extra=_enum("", *COPY_STATUSES), description=(
                                 "view=instructions only: pending, executed, failed, skipped or "
                                 "expired. Leave empty for all."))] = "",
                             limit: Annotated[int, Field(ge=1, le=50, description=(

@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "xyz.cabalspy/wallet-tracker",
   "title": "CabalSpy",
-  "description": "KOL and smart money tracking on 6 chains, token deployers, plus CabalSpy ID: verified traders.",
+  "description": "KOL, smart money and whale wallets on 6 chains, 380,000+ token deployers, plus CabalSpy ID.",
   "repository": {
     "url": "https://github.com/CabalSpy/CabalSpy-MCP-Server",
     "source": "github",
     "id": "1256499772"
   },
-  "version": "2.9.0",
+  "version": "2.10.0",
   "websiteUrl": "https://www.cabalspy.xyz/mcp/",
   "icons": [
     {

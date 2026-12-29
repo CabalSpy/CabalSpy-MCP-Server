@@ -4,21 +4,21 @@
 [![CabalSpy KOL & Smart Money MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server/badges/score.svg)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet?style=flat-square)](https://modelcontextprotocol.io/)
 [![Chains](https://img.shields.io/badge/chains-6-brightgreen?style=flat-square)](#chain-coverage)
-[![Tools](https://img.shields.io/badge/tools-44-brightgreen?style=flat-square)](#tools)
+[![Tools](https://img.shields.io/badge/tools-49-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools.
+Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools. It also covers 380,000+ token deployer wallets and 2.7M+ token launches on 5 chains.
 
 Connect it to Claude, Cursor, or any MCP client and ask about onchain trading activity in plain language. No code, no SDK, no integration work.
 
 **What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, checking a token's dev before buying, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
 
-**New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
+**New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier (bond-based tiers on Solana, BNB Chain and Robinhood Chain), how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
 
-**New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
+**New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Fifteen `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
 **The multichain one.** Most onchain KOL tooling is Solana only. CabalSpy tracks labeled wallets on
-six chains — Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium — through one connection and one
+six chains — Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium — through one connection and one
 set of tools. The same question works everywhere: *"who bought this?"*
 
 Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other trading tools.
@@ -26,7 +26,7 @@ Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other tra
 - **Remote endpoint:** `https://mcp.cabalspy.xyz/mcp`
 - **Transport:** Streamable HTTP
 - **Auth:** per-user API key via the `X-CabalSpy-Key` header — or none at all, see [Try it without a key](#try-it-without-a-key)
-- **Free test key:** 1000 requests at [apidashboard.cabalspy.xyz](https://apidashboard.cabalspy.xyz/)
+- **Free test key:** 1,000 requests a month at [apidashboard.cabalspy.xyz](https://apidashboard.cabalspy.xyz/)
 - **Pricing:** [cabalspy.xyz/pricing](https://www.cabalspy.xyz/pricing/)
 - **Website:** [cabalspy.xyz/mcp](https://www.cabalspy.xyz/mcp/) — setup guide for Claude, Cursor and VS Code
 - **Trade what you find:** [CabalSpy Terminal](https://app.cabalspy.xyz/)
@@ -36,29 +36,29 @@ Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other tra
 | Chain | Identifier | Currency | Wallet types |
 |---|---|---|---|
 | Solana | `solana` | SOL | kol, smart, whale |
-| Base | `base` | ETH | kol, smart |
 | BNB Chain | `bnb` | BNB | kol, smart |
+| Base | `base` | ETH | kol, smart |
 | Ethereum | `eth` | ETH | kol, smart |
 | Robinhood Chain | `rh` | ETH | kol, smart |
 | Elysium | `elysium` | HYPE | kol, smart |
 
 ### KOL tracking on Solana
 
-The deepest coverage of the six. Solana is the only chain with whale wallets, live market cap, pump.fun bonding curve progress, and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
+The deepest coverage of the six. Solana is the only chain with whale wallets, unrealized PnL on every position, and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
 
 > *"Was this token bundled?"* · *"Which whales are accumulating right now?"*
-
-### KOL tracking on Base
-
-Both kol and smart wallets, denominated in ETH. EVM address format.
-
-> *"Which Base smart money wallets are up the most this month?"*
 
 ### KOL tracking on BNB Chain
 
 Both kol and smart wallets, denominated in BNB.
 
 > *"What are BNB Chain KOLs buying today?"*
+
+### KOL tracking on Base
+
+Both kol and smart wallets, denominated in ETH. EVM address format.
+
+> *"Which Base smart money wallets are up the most this month?"*
 
 ### KOL tracking on Ethereum
 
@@ -72,6 +72,12 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 
 > *"How much volume did Robinhood Chain KOLs do in the last 24 hours?"*
 
+### KOL tracking on Elysium
+
+Elysium is the Hyperliquid L2, denominated in HYPE. Both kol and smart wallets are tracked. Calls and token deployers do not cover it.
+
+> *"What are Elysium KOLs trading today?"*
+
 ## Tools
 
 49 tools: 34 covering the full CabalSpy v1 API (including the curated calls and token deployers) and 15 for CabalSpy ID. All read-only.
@@ -81,7 +87,7 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 |---|---|
 | `lookup_wallet` | Identify an address across all chains and wallet types |
 | `get_wallet_tracker` | Realized PnL, win rate, volume, trade counts for one wallet |
-| `get_leaderboard` | Top wallets by performance for a chain, type and period |
+| `get_leaderboard` | Top wallets by trading volume for a chain, type and period, paginated |
 | `list_wallets` | Browse all tracked wallets for a chain and type |
 | `get_wallet_history` | Lifetime trading history, paginated, per token |
 | `get_wallet_holdings` | Current onchain positions, read live |
@@ -103,8 +109,8 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 |---|---|
 | `get_recent_trades` | The live feed, optionally windowed to the last N minutes |
 | `get_activity_metrics` | Trade count, unique wallets and volume over up to 24 hours |
-| `get_signals` | Cluster, entry and exit signals |
-| `get_signal_history` | Past signals for backtesting |
+| `get_signals` | Cluster, entry and exit signals, with your own thresholds, buy sizes, token age and wallet lists |
+| `get_signal_history` | Past signals for backtesting, with your own thresholds, buy sizes and wallet lists |
 | `get_analytics` | Volume trend, most traded, win rate, top performers |
 | `get_calls` | The curated CabalSpy calls with trigger wallets and 24 h performance |
 | `get_call_stats` | Hit rates of the calls per chain and tier |
@@ -146,7 +152,7 @@ For platforms that keep their own login and import their users into a CabalSpy I
 |---|---|
 | `csid_platform_user` | One of your users by your own user id: wallets with their trust status, X/Telegram/KOL badge, trading stats per chain, latest trades |
 | `csid_platform_leaderboard` | Your platform's users ranked on one chain by PnL, volume, win rate or trades, each with your user id |
-| `csid_competitions` | Your trading and callout competitions (`kind`); with an id the rules, every rule change and the current standings |
+| `csid_competitions` | Your trading and callout competitions (`kind`); with an id the rules, requirements, prize pool, every rule change and the current standings (`only=winners` for who gets a prize) |
 
 They need your own key and a CabalSpy ID instance, like the theses tools.
 
@@ -180,13 +186,16 @@ Without the extra they return `feature_not_enabled` with a hint to ask for it.
 
 - *"Who are the best performing Solana KOLs today?"*
 - *"Was this token launch bundled?"*
+- *"Who created this token, and do that dev's coins usually bond?"*
+- *"Which tokens are about to bond?"*
+- *"How did the CabalSpy calls do this week?"*
 - *"What are KOLs buying right now?"*
 - *"Who is still holding this token, and who already sold?"*
 - *"Which wallets trade similar tokens to this address?"*
 - *"Compare these five wallets over 30 days."*
 - *"What do verified holders think about $BONK?"*
 - *"Who owns wallet HHTNJXn5zDoVtbnRpYVwr7tKmnMs94cMPsu8gK2aLG9X?"*
-- *"Is @CabalSpySol a verified trader, and which wallets does he use?"*
+- *"Is @CabalSpySol a verified trader, and which wallets do they use?"*
 - *"Which KOLs are verified on Base?"*
 - *"What are verified traders posting about right now?"*
 
@@ -198,7 +207,7 @@ Connect to `https://mcp.cabalspy.xyz/mcp` with no key and every CabalSpy tool st
 - data delayed 15 minutes, at most 5 rows per list
 - every result carries a `demo` block, so the model knows the data is not live
 
-When the 20 are used up, tools return `demo_limit_reached`. A [free test key](https://apidashboard.cabalspy.xyz/) gives 1000 real-time requests; set it as shown below and the limits go away.
+When the 20 are used up, tools return `demo_limit_reached`. A [free test key](https://apidashboard.cabalspy.xyz/) gives 1,000 real-time requests a month; set it as shown below and the limits go away.
 
 ## Connecting
 
@@ -322,12 +331,13 @@ Install the dependencies first with `pip install -r requirements.txt`. Without `
 ## Contributing
 
 ```bash
-pip install -r requirements.txt
-python3 test_server.py
+pip install -r requirements.txt pytest
+pytest -q tests
 ```
 
-The suite starts a mock API and exercises every tool, the auth paths, the client-side guards, the
-error translation and the response shaping. It needs no API key and no network.
+The tests replace the API with a mock. They cover the tool list and its schemas, the CabalSpy ID
+tools, the filters of the signal, leaderboard and deployer tools, the checks before a request goes
+out, and the error messages. They need no API key and no network.
 
 ## FAQ
 
@@ -349,18 +359,18 @@ No, and it should not. MCP is request and response; a model cannot read a feed w
 
 ### Do I need an API key?
 
-Not to try it: the keyless demo covers every CabalSpy tool and the CabalSpy ID identity tools. For live data, use your own key: a free test key with 1000 requests is at [apidashboard.cabalspy.xyz](https://apidashboard.cabalspy.xyz/). The CabalSpy ID theses and leaderboard tools additionally need a CabalSpy ID instance on that account. Call `get_started` from inside your assistant and it will hand you the links.
+Not to try it: the keyless demo covers every CabalSpy tool and the CabalSpy ID identity tools. For live data, use your own key: a free test key with 1,000 requests a month is at [apidashboard.cabalspy.xyz](https://apidashboard.cabalspy.xyz/). The CabalSpy ID theses and leaderboard tools additionally need a CabalSpy ID instance on that account. Call `get_started` from inside your assistant and it will hand you the links.
 
 ## Also available as an SDK
 
-If you are writing code rather than asking questions, the same API is available as [`cabalspy` on npm](https://www.npmjs.com/package/cabalspy), [PyPI](https://pypi.org/project/cabalspy/) and [crates.io](https://crates.io/crates/cabalspy), including the WebSocket streams this server deliberately does not expose.
+If you are writing code rather than asking questions, the same API is available as [`cabalspy` on npm](https://www.npmjs.com/package/cabalspy), [PyPI](https://pypi.org/project/cabalspy/) and [crates.io](https://crates.io/crates/cabalspy). The TypeScript and Python packages also cover the WebSocket streams this server deliberately does not expose.
 
 ## Repository
 
 | File | Purpose |
 |---|---|
 | `MCP_server.py` | the server (deployed as `cabalspy_mcp.py`) |
-| `tests/` | offline tests for the CabalSpy ID tools (`pytest`), no key or network needed |
+| `tests/` | offline tests with a mock API (`pytest`), no key or network needed |
 | `server.json` | MCP registry entry |
 | `glama.json` | Glama directory listing |
 | `smithery-config-schema.json` | config schema shown to Smithery users |

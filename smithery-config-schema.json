@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CabalSpy",
-  "description": "Optional. Without a key every CabalSpy tool runs on the public demo (20 requests per IP per day, 15 minutes delayed). A free key with 1000 real-time requests is at https://apidashboard.cabalspy.xyz/ ; the CabalSpy ID theses and leaderboard tools also need a CabalSpy ID instance (https://apidashboard.cabalspy.xyz/csid).",
+  "description": "Optional. Without a key every CabalSpy tool runs on the public demo (20 requests per IP per day, 15 minutes delayed). A free key with 1,000 real-time requests a month is at https://apidashboard.cabalspy.xyz/ ; the CabalSpy ID theses and leaderboard tools also need a CabalSpy ID instance (https://apidashboard.cabalspy.xyz/csid).",
   "type": "object",
   "properties": {
     "api_key": {
       "type": "string",
       "title": "CabalSpy API key",
-      "description": "Your own CabalSpy key. Free test key with 1000 requests at https://apidashboard.cabalspy.xyz/ — leave empty to connect without one and call get_started for the links.",
+      "description": "Your own CabalSpy key. Free test key with 1,000 requests a month at https://apidashboard.cabalspy.xyz/ — leave empty to connect without one and call get_started for the links.",
       "format": "password"
     }
   },
