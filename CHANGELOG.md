@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Five more deployer tools: `get_almost_bonded_tokens`, `get_deployer_history`, `get_linked_deployers`, `get_deployer_best_tokens`, `get_deployer_stats`.
+- Elysium and market cap on every chain in the server instructions and `get_started`.
+
 ## 2.9.0 — 2026-12-15
 
 - **Token deployer tools** (solana, bnb, base, eth, rh), read-only:
