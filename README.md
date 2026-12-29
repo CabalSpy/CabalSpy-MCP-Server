@@ -15,6 +15,8 @@ Connect it to Claude, Cursor, or any MCP client and ask about onchain trading ac
 
 **New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
 
+For each token you also get its **snipers** and **insiders**: how many there are and how much of the supply they hold (supply share on 5 chains, insider count on 6). *"How many insiders hold this token?"*
+
 **New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
 **The multichain one.** Most onchain KOL tooling is Solana only. CabalSpy tracks labeled wallets on
