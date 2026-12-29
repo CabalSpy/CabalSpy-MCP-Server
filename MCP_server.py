@@ -110,7 +110,9 @@ mcp = FastMCP(
         "CabalSpy calls (the ones posted in Discord) and how well they performed. The "
         "get_deployer_* tools and get_token_deployer cover token creators (devs): their tier, "
         "how often their launches migrate, their own trades and fees, and a leaderboard of "
-        "the best devs (solana, bnb, base, eth, rh).\n\n"
+        "the best devs (solana, bnb, base, eth, rh), how a rating developed over time, dev wallets "
+        "linked by funding and launch statistics per chain. get_almost_bonded_tokens lists tokens "
+        "close to completing their curve.\n\n"
         "Each user supplies their own CabalSpy API key, either through the 'X-CabalSpy-Key' "
         "header or as an 'api_key' query parameter on the connection URL. Without a key the "
         "tools still work on the public demo: 20 requests per IP per day, data delayed 15 "
@@ -118,8 +120,8 @@ mcp = FastMCP(
         "you present them, because they are not live. If a tool returns an auth error or "
         "'demo_limit_reached', call 'get_started' for a free test key.\n\n"
         "Three things worth knowing before interpreting results:\n"
-        "1. Market cap, price and unrealized PnL are returned for Solana only. On bnb, base, "
-        "eth and rh those fields are null by design; realized PnL, invested amounts and "
+        "1. Token tools return market cap and price on every chain. Unrealized PnL and entry "
+        "market cap can be null outside Solana; realized PnL, invested amounts and "
         "holdings work everywhere.\n"
         "2. 'realized_pnl' is sales minus purchases. A wallet still holding everything it "
         "bought reports its whole investment as a loss at -100 percent. Check 'still_holding' "
@@ -439,15 +441,16 @@ async def _request(
 
     data = payload.get("data", payload)
     result = _compact(data, max_items)
-    if isinstance(result, dict) and isinstance(payload.get("pagination"), dict):
+    # Tools promise an object. Endpoints that answer with a list (calls, for example)
+    # would otherwise fail output validation, and lose their pagination.
+    if not isinstance(result, dict):
+        result = {"data": result}
+    if isinstance(payload.get("pagination"), dict):
         result["pagination"] = payload["pagination"]
     # Demo data is 15 minutes old and capped at 5 rows. The model has to know,
     # or it presents a delayed excerpt as the live picture.
     if isinstance(payload.get("demo"), dict):
-        if isinstance(result, dict):
-            result["demo"] = payload["demo"]
-        else:
-            result = {"data": result, "demo": payload["demo"]}
+        result["demo"] = payload["demo"]
     return result
 
 
@@ -529,7 +532,7 @@ async def get_started() -> dict[str, Any]:
     return {
         "what_is_cabalspy": (
             "CabalSpy tracks labeled crypto wallets — KOLs, smart money and whales — across "
-            "Solana, BNB Chain, Base, Ethereum and Robinhood Chain, with realized PnL, win "
+            "Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium, with realized PnL, win "
             "rates, lifetime history, live holdings, cluster signals and Jito bundle detection, "
             "plus token deployers (devs): how often their launches migrate and how they trade."
         ),
@@ -629,7 +632,7 @@ async def get_started() -> dict[str, Any]:
             "website": CSID_URL,
         },
         "data_caveats": {
-            "market_cap": "Returned for Solana only. Null on bnb, base, eth and rh.",
+            "market_cap": "Token tools return it on every chain. Unrealized PnL and entry market cap can be null outside Solana.",
             "realized_pnl": (
                 "Sales minus purchases. A wallet that has not sold yet shows its full "
                 "investment as a loss. Check 'still_holding' first."
@@ -1160,7 +1163,8 @@ async def get_calls(
     The curated CabalSpy calls, the same ones posted in the CabalSpy Discord, newest
     first. Each call has the token, the market cap at the call, the KOL and Smart
     Money wallets behind it, trading links, and its performance over the 24 hours
-    after the call (peak multiple, minutes to peak, multiple after 24 h).
+    after the call (peak multiple, minutes to peak, and the price 30 seconds, 1 minute,
+    5 minutes, 1 hour and 24 hours after the call as a multiple of the price at the call).
 
     Use this for "what did CabalSpy call" or "how did the call on this token do".
     These are fixed picks per tier; for wallet clusters with your own thresholds use
@@ -1257,7 +1261,7 @@ async def get_analytics(
 # ═══════════════════════════════════════════════════════════════════════════
 
 DEPLOYER_CHAINS = ["solana", "bnb", "base", "eth", "rh"]
-DEPLOYER_TIERS = ["elite", "good", "moderate", "rising", "cold", "new", "unrated"]
+DEPLOYER_TIERS = ["elite", "good", "moderate", "rising", "cold", "new", "unrated", "rugger"]
 DEPLOYER_EVENTS = ["launch", "migration", "dev_buy", "dev_sell", "dev_transfer_in",
                    "dev_transfer_out", "fee_claim"]
 
@@ -1288,11 +1292,24 @@ async def get_deployer_profile(blockchain: DeployerChainArg, address: DeployerAr
 
     Use for "is this dev any good", "does this deployer rug", "how often do this
     dev's coins bond". Tiers: elite (5+ migrations, 40%+ bond rate), good,
-    moderate, rising, cold, new, unrated (no launchpad launches). Tokens that bond
-    within a minute of launch (no curve, or the dev bought it out) do not count
-    toward the bond rate and show up as instant_bond_count. A deployer seen for
+    moderate, rising, cold, new, unrated (no launchpad launches). Every bond is
+    proven on chain (bonding.verified, bonding.migration_tx); a bond the chain
+    does not confirm is not counted. Launchpads that start tokens straight in a
+    DEX pool (Zora, Clanker, Bankr, long.xyz) have no bond: status no_curve,
+    not part of the bond rate. Fast bonds count like any other:
+    instant_bond_count only says how many bonded within a minute. Rugs: a token that
+    lost 90% or more of its rise above the start market cap from one 1-second candle
+    to the next (from at least $5K, no recovery) is a rug. rug_rate_pct is rug_count
+    out of all launches. Any rug: not elite. Rug ratio above 25%, of all launches or of the migrated tokens (migrated_rug_rate_pct): at most moderate;
+    above 75%: tier rugger. Falls of 50-90% of the rise are dump_count, information only.
+    Real traders: migrated_without_tracked_buyers counts migrated tokens that not one
+    tracked KOL or smart money wallet bought (a sign of artificial volume). More than
+    25% of them: not elite and lower confidence; more than 50%: at most moderate.
+    ATH market caps come from the price candles. A deployer seen for
     the first time is loaded on the spot, so the first call can take a second.
     To start from a token instead of a wallet use get_token_deployer.
+    fee_sharing_stats: on how many pump.fun tokens the creator fees go to somebody
+    else than the dev, and to whom. streaks: longest runs and best / worst stretch.
     """
     if bad := _check_deployer_chain(blockchain):
         return bad
@@ -1305,15 +1322,19 @@ async def get_deployer_tokens(
     blockchain: DeployerChainArg,
     address: DeployerArg,
     status: Annotated[str, Field(description=(
-        "all, migrated, bonding, unconfirmed or no_launchpad."))] = "all",
-    limit: Annotated[int, Field(ge=1, le=100, description="Tokens per page.")] = 10,
+        "all, migrated, bonding, unconfirmed, unknown (curve cannot be checked), no_curve or no_launchpad."))] = "all",
+    limit: Annotated[int, Field(ge=1, le=100, description="Tokens per page. At most 12 are returned at once; go on with the cursor.")] = 10,
     cursor: CursorArg = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
     The tokens one deployer created, newest first. Each token has its bonding
     status (migrated or still on the curve, progress, time to bond, pool), market
-    data now and at its all-time high, holder distribution (top 10, dev,
+    data now and at its all-time high, its start market cap (first trade) and a rug mark
+    (rug.status: rug = 90%+ of the rise above the start gone in one step, dump =
+    50-90%, clean, small = never reached $5K and so no rug; with the time and market caps),
+    tracked_wallets.kol_count / smart_count (tracked KOL and smart money wallets that bought it),
+    holder distribution (top 10, dev,
     insiders, bundlers, snipers), security flags, the dev's own position in it
     (invested, sold, realized PnL, sold everything or not) and KOL / smart money
     buys. Use to look through a dev's past launches; for the summary numbers use
@@ -1321,11 +1342,11 @@ async def get_deployer_tokens(
     """
     if bad := _check_deployer_chain(blockchain):
         return bad
-    if bad := _check_choice(status, ["all", "migrated", "bonding", "unconfirmed", "no_launchpad"], "status"):
+    if bad := _check_choice(status, ["all", "migrated", "bonding", "unconfirmed", "unknown", "no_curve", "no_launchpad"], "status"):
         return bad
     return await _request("GET", "/v1/deployers/tokens", ctx,
                           {"blockchain": blockchain, "address": address, "status": status,
-                           "limit": limit, "cursor": cursor}, max_items=limit)
+                           "limit": min(limit, 12), "cursor": cursor}, max_items=limit)
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
@@ -1386,6 +1407,7 @@ async def get_deployer_leaderboard(
     tier: Annotated[str, Field(description=(
         "Comma separated tiers to include, e.g. elite,good. Empty for all."))] = "",
     limit: Annotated[int, Field(ge=1, le=100, description="How many deployers.")] = 15,
+    cursor: Annotated[str, Field(description="next_cursor of the previous page.")] = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1406,7 +1428,7 @@ async def get_deployer_leaderboard(
         return bad
     return await _request("GET", "/v1/deployers/leaderboard", ctx,
                           {"blockchain": blockchain, "sort": sort, "period": period,
-                           "tier": tier, "limit": limit}, max_items=limit)
+                           "tier": tier, "limit": limit, **({"cursor": cursor} if cursor else {})}, max_items=limit)
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
@@ -1417,9 +1439,14 @@ async def get_deployer_feed(
         "Only devs at this tier or better: elite, good, moderate, rising, cold, new. "
         "all for everyone."))] = "all",
     include_instant: Annotated[bool, Field(description=(
-        "Also list tokens that bonded within a minute of launch."))] = False,
-    limit: Annotated[int, Field(ge=1, le=100, description="Events per page.")] = 15,
+        "Kept for compatibility: every proven bond is listed, however fast."))] = True,
+    limit: Annotated[int, Field(ge=1, le=100, description="Events per page. At most 25 are returned at once; go on with the cursor.")] = 15,
     cursor: CursorArg = "",
+    launchpad: Annotated[str, Field(description="Only this launchpad, e.g. pumpfun or fourmeme. Empty for all.")] = "",
+    min_kols: Annotated[int, Field(ge=0, description="Only tokens that at least this many tracked KOL wallets bought. 0 for all.")] = 0,
+    min_ath_usd: Annotated[float, Field(ge=0, description="Only tokens whose highest market cap reached this many USD. 0 for all.")] = 0,
+    from_time: Annotated[str, Field(description="Only events from this date or time (UTC), e.g. 2026-12-20 or 2026-12-20T10:00:00Z.")] = "",
+    to_time: Annotated[str, Field(description="Only events up to this date (whole day) or time (UTC).")] = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1428,6 +1455,8 @@ async def get_deployer_feed(
     good devs launch in the last hour" (min_tier=good, event=launch) or "which
     tokens just migrated". For live events as they happen there is the WebSocket
     channel deployer.<chain> (see the docs); this tool is the recent history.
+    With rare filters a page can hold few or no events while has_more is true:
+    go on with next_cursor to search further back.
     """
     if bad := _check_deployer_chain(blockchain):
         return bad
@@ -1438,7 +1467,129 @@ async def get_deployer_feed(
     return await _request("GET", "/v1/deployers/feed", ctx,
                           {"blockchain": blockchain, "event": event, "min_tier": min_tier,
                            "include_instant": "true" if include_instant else "false",
-                           "limit": limit, "cursor": cursor}, max_items=limit)
+                           "limit": min(limit, 25), "cursor": cursor, "launchpad": launchpad,
+                           "min_kols": min_kols or "", "min_ath_usd": min_ath_usd or "", "from": from_time, "to": to_time}, max_items=limit)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_almost_bonded_tokens(
+    blockchain: Annotated[str, Field(description="solana, bnb or rh.")],
+    min_progress: Annotated[float, Field(ge=60, le=99, description="Lowest curve progress in percent.")] = 80,
+    min_tier: Annotated[str, Field(description="Only tokens of devs at this tier or better: elite, good, moderate, rising, cold, new. all for everyone.")] = "all",
+    sort: Annotated[str, Field(description="progress, velocity (fastest first), eta (soonest first) or newest.")] = "progress",
+    include_stalled: Annotated[bool, Field(description="Also list tokens whose curve has not moved for 5 minutes.")] = True,
+    launchpad: Annotated[str, Field(description="Comma separated launchpads, e.g. pumpfun. Empty for all.")] = "",
+    max_age_minutes: Annotated[int, Field(ge=0, description="Only tokens launched within this many minutes. 0 for all.")] = 0,
+    min_velocity: Annotated[float, Field(ge=0, le=100, description="Lowest speed in percentage points per minute. 0 for all.")] = 0,
+    limit: Annotated[int, Field(ge=1, le=100, description="How many tokens.")] = 15,
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    Tokens that are close to completing their bonding curve right now: progress,
+    speed in percent per minute, estimated minutes until the bond, whether the
+    curve is stalled, and the card of the dev behind each one. Use for "what is
+    about to migrate" or "which good dev has a token near its bond". The estimate
+    assumes the current speed holds; it is not a promise. progress_source chain
+    means read from the curve account itself.
+    """
+    if bad := _check_choice(blockchain, ["solana", "bnb", "rh"], "blockchain"):
+        return bad
+    if bad := _check_choice(sort, ["progress", "velocity", "eta", "newest"], "sort"):
+        return bad
+    if bad := _check_choice(min_tier, ["all", *DEPLOYER_TIERS], "min_tier"):
+        return bad
+    return await _request("GET", "/v1/tokens/almost-bonded", ctx,
+                          {"blockchain": blockchain, "min_progress": min_progress, "min_tier": min_tier, "sort": sort,
+                           "include_stalled": "true" if include_stalled else "false", "limit": limit,
+                           **({"launchpad": launchpad} if launchpad else {}), **({"max_age_minutes": max_age_minutes} if max_age_minutes else {}),
+                           **({"min_velocity": min_velocity} if min_velocity else {})}, max_items=limit)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_deployer_history(
+    blockchain: DeployerChainArg, address: DeployerArg,
+    days: Annotated[int, Field(ge=1, le=365, description="How many days back.")] = 30,
+    date: Annotated[str, Field(description="Optional day like 2026-12-01: returns only the record as of the end of that day.")] = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    How a dev's rating developed: tier, bond rate and rug ratio day by day plus
+    every tier change, or with date the full record as it stood on one day. Use
+    for "since when is this dev a rugger" or "how good was this dev when token X
+    launched". Newest day first, at most 120 days (use date for an older day). complete false means some of the dev's older tokens are unknown.
+    """
+    if bad := _check_deployer_chain(blockchain):
+        return bad
+    out = await _request("GET", "/v1/deployers/history", ctx,
+                         {"blockchain": blockchain, "address": address, "days": min(days, 120), "date": date}, max_items=days)
+    if isinstance(out.get("history"), list):
+        out["history"].reverse()                     # newest day first
+    return out
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_linked_deployers(
+    blockchain: DeployerChainArg, address: DeployerArg,
+    limit: Annotated[int, Field(ge=1, le=50, description="How many linked devs.")] = 25,
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    Other dev wallets connected to this one by their first funding: funded by the
+    same wallet, funded by this dev, or the dev who funded this one, with the
+    combined launches, migrations and rugs of the group. Use for "does this dev
+    have other wallets" or "is this a known rugger with a fresh wallet". Shared
+    funding is a strong hint, not proof of the same person; exchange and other
+    service wallets are left out.
+    """
+    if bad := _check_deployer_chain(blockchain):
+        return bad
+    return await _request("GET", "/v1/deployers/linked", ctx, {"blockchain": blockchain, "address": address, "limit": limit}, max_items=limit)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_deployer_best_tokens(
+    blockchain: DeployerChainArg,
+    period: Annotated[str, Field(description="Bonded within 7d, 30d, 90d or all.")] = "7d",
+    tier: Annotated[str, Field(description="Comma separated dev tiers: elite, good, moderate, rising, or all.")] = "elite,good",
+    sort: Annotated[str, Field(description="ath (highest market cap), multiple (ATH against the start) or after_bond (peak against the bond).")] = "ath",
+    include_rugged: Annotated[bool, Field(description="Also list tokens that rugged later.")] = False,
+    limit: Annotated[int, Field(ge=1, le=100, description="How many tokens.")] = 15,
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    The best bonded tokens of highly rated devs on one chain, with all-time high,
+    multiple, development after the bond and tracked buyers. Use for "best tokens
+    by elite devs this week".
+    """
+    if bad := _check_deployer_chain(blockchain):
+        return bad
+    if bad := _check_choice(sort, ["ath", "multiple", "after_bond"], "sort"):
+        return bad
+    if bad := _check_choice(period, ["7d", "30d", "90d", "all"], "period"):
+        return bad
+    return await _request("GET", "/v1/deployers/best-tokens", ctx,
+                          {"blockchain": blockchain, "period": period, "tier": tier, "sort": sort,
+                           "include_rugged": "true" if include_rugged else "false", "limit": limit}, max_items=limit)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_deployer_stats(
+    blockchain: DeployerChainArg,
+    period: Annotated[str, Field(description="Tokens launched within 24h, 7d, 30d or all.")] = "7d",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    Launch statistics of a whole chain: launches, bond rate, median time to bond,
+    rugs, how tokens do after the bond (survival, share that doubled), devs per
+    tier, how far launches of each dev tier ran (launch_multiples_by_tier: highest
+    / start market cap) and a comparison of launchpads. Use for "how many pump.fun tokens bond"
+    or as the baseline to judge one dev against.
+    """
+    if bad := _check_deployer_chain(blockchain):
+        return bad
+    if bad := _check_choice(period, ["24h", "7d", "30d", "all"], "period"):
+        return bad
+    return await _request("GET", "/v1/deployers/stats", ctx, {"blockchain": blockchain, "period": period})
 
 
 # ═══════════════════════════════════════════════════════════════════════════

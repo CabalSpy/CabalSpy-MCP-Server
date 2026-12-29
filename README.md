@@ -13,7 +13,7 @@ Connect it to Claude, Cursor, or any MCP client and ask about onchain trading ac
 
 **What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, checking a token's dev before buying, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
 
-**New in 2.9: token deployers.** Six tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
+**New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
 
 **New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
 
@@ -62,7 +62,7 @@ Both kol and smart wallets, denominated in BNB.
 
 ### KOL tracking on Ethereum
 
-Mainnet carries kol wallets only. Smart money signals are unavailable there.
+Both kol and smart wallets are tracked on mainnet.
 
 > *"Show me the Ethereum KOL leaderboard for the last 7 days."*
 
@@ -74,7 +74,7 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 
 ## Tools
 
-44 tools: 29 covering the full CabalSpy v1 API (including the curated calls and token deployers) and 15 for CabalSpy ID. All read-only.
+49 tools: 34 covering the full CabalSpy v1 API (including the curated calls and token deployers) and 15 for CabalSpy ID. All read-only.
 
 ### Wallets
 | Tool | What it does |
@@ -93,7 +93,7 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 | Tool | What it does |
 |---|---|
 | `get_token_stats` | Who traded a token, buying pressure, entries |
-| `get_token_holders` | Who still holds it, with market cap on Solana |
+| `get_token_holders` | Who still holds it, with market cap |
 | `get_token_transactions` | Individual buys and sells, most recent first |
 | `compare_tokens` | Up to 100 tokens in one request |
 | `detect_bundles` | Jito bundle detection with confidence and evidence. Solana only |
@@ -118,6 +118,11 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 | `get_deployer_activity` | Launches, migrations, dev buys and sells, transfers and fee claims |
 | `get_deployer_leaderboard` | The best devs per chain, by tier, migrations, bond rate or recent bonds |
 | `get_deployer_feed` | Recent launches and migrations with the dev behind each, filterable by tier |
+| `get_almost_bonded_tokens` | Tokens close to completing their bonding curve, with speed and the dev behind them |
+| `get_deployer_history` | How a dev's rating developed day by day |
+| `get_linked_deployers` | Other dev wallets funded by the same wallet |
+| `get_deployer_best_tokens` | The best bonded tokens of highly rated devs |
+| `get_deployer_stats` | Launches, bond rate and rugs of a whole chain |
 
 ### CabalSpy ID (SocialFi)
 | Tool | What it does |
@@ -259,8 +264,8 @@ is lost here, it is one call away.
 A model that guesses about data semantics will state something confidently wrong. So the tool
 descriptions spell out how to read the numbers:
 
-- **Market cap and unrealized PnL are Solana-native.** The other four chains report realized PnL,
-  invested amounts, holdings and counters; market cap is not part of their dataset.
+- **Market cap is available on every chain, unrealized PnL is not.** Token tools return market cap
+  everywhere; unrealized PnL and entry market cap can be null outside Solana.
 - **`realized_pnl` is sales minus purchases.** A wallet that has bought and not yet sold therefore
   shows its open position as negative. `still_holding` tells the two apart.
 - **`lookup_wallet` searches every chain.** EVM addresses are identical across chains, so a wallet
