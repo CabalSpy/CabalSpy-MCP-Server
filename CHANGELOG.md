@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.10.0 — unreleased
+
+- **Sniper tools** (solana, bnb, base, eth, rh), read-only. A sniper is a wallet whose first buy of a token lands within 3 seconds of the token's first trade. Tracked since 2026-12-29:
+  - `get_sniper_leaderboard`, `get_sniper_profile`, `get_sniper_snipes`, `get_sniper_activity`, `get_sniper_calendar`, `get_linked_snipers`, `get_sniper_stats` — snipers of a chain and single wallets.
+  - `get_token_snipers`, `get_token_first_buyers`, `get_token_sniper_chart`, `get_tokens_snipers_batch` — who bought a token first, what they hold and when they sold.
+  - `get_deployer_snipers` — wallets that snipe the same dev again and again.
+  - `classify_wallets` — is a wallet a sniper, KOL, smart money or dev, up to 100 per request.
+- The server instructions and `get_started` mention the sniper tools.
 
 - Five more deployer tools: `get_almost_bonded_tokens`, `get_deployer_history`, `get_linked_deployers`, `get_deployer_best_tokens`, `get_deployer_stats`.
 - Elysium and market cap on every chain in the server instructions and `get_started`.
