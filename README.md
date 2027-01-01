@@ -1,10 +1,10 @@
-# CabalSpy MCP server — KOL, smart money and token deployer tracking, plus CabalSpy ID (SocialFi), for AI assistants
+# CabalSpy MCP server — KOL, smart money, token deployer and sniper tracking, plus CabalSpy ID (SocialFi), for AI assistants
 
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-xyz.cabalspy%2Fwallet--tracker-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=xyz.cabalspy)
 [![CabalSpy KOL & Smart Money MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server/badges/score.svg)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
 [![MCP](https://img.shields.io/badge/MCP-compatible-blueviolet?style=flat-square)](https://modelcontextprotocol.io/)
 [![Chains](https://img.shields.io/badge/chains-6-brightgreen?style=flat-square)](#chain-coverage)
-[![Tools](https://img.shields.io/badge/tools-44-brightgreen?style=flat-square)](#tools)
+[![Tools](https://img.shields.io/badge/tools-62-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools.
@@ -12,6 +12,8 @@ Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy mon
 Connect it to Claude, Cursor, or any MCP client and ask about onchain trading activity in plain language. No code, no SDK, no integration work.
 
 **What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, checking a token's dev before buying, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
+
+**New in 2.10: snipers.** Thirteen tools for the wallets that buy a token within 3 seconds of its first trade on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: how fast they are, what they earn, what they still hold and when they exit, per wallet, per token and per dev. *"Was this token sniped, and are the snipers still holding?"*
 
 **New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
 
@@ -76,7 +78,7 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 
 ## Tools
 
-49 tools: 34 covering the full CabalSpy v1 API (including the curated calls and token deployers) and 15 for CabalSpy ID. All read-only.
+62 tools: 47 covering the full CabalSpy v1 API (including the curated calls, token deployers and snipers) and 15 for CabalSpy ID. All read-only.
 
 ### Wallets
 | Tool | What it does |
@@ -125,6 +127,25 @@ Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH
 | `get_linked_deployers` | Other dev wallets funded by the same wallet |
 | `get_deployer_best_tokens` | The best bonded tokens of highly rated devs |
 | `get_deployer_stats` | Launches, bond rate and rugs of a whole chain |
+
+### Snipers
+| Tool | What it does |
+|---|---|
+| `get_sniper_leaderboard` | The best snipers of a chain by PnL, ROI, win rate, snipes or volume |
+| `get_sniper_profile` | One sniper: speed, holding time, size, PnL, habits and where its money came from |
+| `get_sniper_snipes` | Every token a sniper bought at launch, with entry, totals, holding and PnL |
+| `get_sniper_activity` | Buys and sells of snipers, for a chain, wallet, token or dev |
+| `get_sniper_calendar` | A sniper's results day by day |
+| `get_linked_snipers` | Snipers that probably belong to the same operator |
+| `get_sniper_stats` | How many launches of a chain get sniped, and how the snipers do |
+| `get_token_snipers` | Who sniped a token, how much supply they hold and who sold |
+| `get_token_first_buyers` | The first 100 buyers of a token with role, holding and PnL |
+| `get_token_sniper_chart` | Supply held and volume traded by a token's snipers over time |
+| `get_deployer_snipers` | Wallets that snipe the same dev again and again |
+| `get_tokens_snipers_batch` | The sniper summary of up to 50 tokens in one request |
+| `classify_wallets` | Is a wallet a sniper, KOL, smart money or dev, up to 100 in one request |
+
+Sniper data starts on 2026-12-29 and covers Solana, BNB Chain, Base, Ethereum and Robinhood Chain.
 
 ### CabalSpy ID (SocialFi)
 | Tool | What it does |
@@ -362,7 +383,7 @@ If you are writing code rather than asking questions, the same API is available 
 | File | Purpose |
 |---|---|
 | `MCP_server.py` | the server (deployed as `cabalspy_mcp.py`) |
-| `tests/` | offline tests for the CabalSpy ID tools (`pytest`), no key or network needed |
+| `tests/` | offline tests for the CabalSpy ID and sniper tools (`pytest`), no key or network needed |
 | `server.json` | MCP registry entry |
 | `glama.json` | Glama directory listing |
 | `smithery-config-schema.json` | config schema shown to Smithery users |

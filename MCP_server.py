@@ -56,7 +56,7 @@ DEMO_KEY = os.environ.get("CABALSPY_DEMO_KEY", "demo")
 #: CabalSpy API; the key's account needs a CabalSpy ID instance.
 CSID_API_BASE = os.environ.get("CSID_API_BASE", "https://api-id.cabalspy.xyz")
 TIMEOUT = 30.0
-VERSION = "2.9.0"
+VERSION = "2.10.0"
 
 PRICING_URL = "https://www.cabalspy.xyz/pricing/"
 DASHBOARD_URL = "https://apidashboard.cabalspy.xyz/"
@@ -112,7 +112,11 @@ mcp = FastMCP(
         "how often their launches migrate, their own trades and fees, and a leaderboard of "
         "the best devs (solana, bnb, base, eth, rh), how a rating developed over time, dev wallets "
         "linked by funding and launch statistics per chain. get_almost_bonded_tokens lists tokens "
-        "close to completing their curve.\n\n"
+        "close to completing their curve. The get_sniper_* tools, get_token_snipers and "
+        "get_token_first_buyers cover snipers (solana, bnb, base, eth, rh): wallets whose first buy "
+        "of a token lands within 3 seconds of its first trade, with speed, PnL, holding time and "
+        "every exit, tracked since 2026-12-29. classify_wallets says whether up to 100 wallets are "
+        "snipers, KOLs, smart money or devs. Snipers are not insiders; keep the two apart.\n\n"
         "Each user supplies their own CabalSpy API key, either through the 'X-CabalSpy-Key' "
         "header or as an 'api_key' query parameter on the connection URL. Without a key the "
         "tools still work on the public demo: 20 requests per IP per day, data delayed 15 "
@@ -534,7 +538,8 @@ async def get_started() -> dict[str, Any]:
             "CabalSpy tracks labeled crypto wallets — KOLs, smart money and whales — across "
             "Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium, with realized PnL, win "
             "rates, lifetime history, live holdings, cluster signals and Jito bundle detection, "
-            "plus token deployers (devs): how often their launches migrate and how they trade."
+            "plus token deployers (devs): how often their launches migrate and how they trade, and "
+            "snipers: wallets that buy a token within 3 seconds of its first trade."
         ),
         "demo": {
             "details": (
@@ -570,6 +575,8 @@ async def get_started() -> dict[str, Any]:
             "Was this token launch bundled?",
             "Who created this token, and do that dev's coins usually bond?",
             "Who are the best pump.fun devs this month?",
+            "Was this token sniped, and are the snipers still holding?",
+            "Who are the best Solana snipers this week?",
             "Who is still holding this token and who already sold?",
             "What do verified holders think about $BONK?",
             "Who owns this wallet?",
@@ -1590,6 +1597,381 @@ async def get_deployer_stats(
     if bad := _check_choice(period, ["24h", "7d", "30d", "all"], "period"):
         return bad
     return await _request("GET", "/v1/deployers/stats", ctx, {"blockchain": blockchain, "period": period})
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  SNIPERS
+# ═══════════════════════════════════════════════════════════════════════════
+
+SNIPER_CHAINS = ["solana", "bnb", "base", "eth", "rh"]
+SNIPER_PERIODS = ["1d", "7d", "30d", "all"]
+SNIPER_STATUSES = ["holding", "bought_more", "sold_partial", "sold_all", "unknown"]
+SNIPER_CLASSES = ["block_0", "under_1s", "under_3s"]
+SNIPER_ACTIVITY_TYPES = ["buy", "sell", "snipe", "sniper_buy", "sniper_sell", "sniper_exit"]
+SNIPER_CHART_INTERVALS = ["1s", "5s", "15s", "30s", "1m", "5m", "15m", "1h", "4h", "1d"]
+
+SniperChainArg = Annotated[str, Field(description=(
+    "Blockchain: solana, bnb, base, eth or rh. Sniper data is not available on elysium."))]
+SniperArg = Annotated[str, Field(description=(
+    "The sniper wallet. Base58 on Solana, 0x hex on EVM."))]
+SniperPeriodArg = Annotated[str, Field(description=(
+    "1d, 7d, 30d or all. Tracking started on 2026-12-29, so longer periods only hold data since then."))]
+SniperStatusArg = Annotated[str, Field(description=(
+    "What the wallet did with the token: holding, bought_more, sold_partial, sold_all or unknown. "
+    "Empty for all."))]
+SniperClassArg = Annotated[str, Field(description=(
+    "How early the first buy was: block_0 (same block as the first trade), under_1s or under_3s. "
+    "Empty for all."))]
+SniperLimitArg = Annotated[int, Field(ge=1, le=100, description="Entries per page.")]
+SniperTradesArg = Annotated[bool, Field(description=(
+    "Add every single trade. Makes the answer much larger, so use a small limit."))]
+
+_NO_SNIPER = "This wallet has not been seen as a sniper on this chain since tracking started on 2026-12-29."
+_NO_SNIPED_TOKEN = ("This token was not tracked from its first trade. Sniper data exists for tokens "
+                    "launched since tracking started on 2026-12-29.")
+_NO_SNIPED_DEV = "No tracked launches of this deployer on this chain since tracking started on 2026-12-29."
+
+
+def _check_sniper(chain: str, **choices: tuple[str, list]) -> dict | None:
+    """The chain, and every optional choice that is not empty."""
+    if chain not in SNIPER_CHAINS:
+        return {"error": "invalid_parameter", "parameter": "blockchain",
+                "message": f"Sniper data is not available on '{chain}'.", "allowed": SNIPER_CHAINS}
+    for parameter, (value, allowed) in choices.items():
+        if value and (bad := _check_choice(value, allowed, parameter)):
+            return bad
+    return None
+
+
+def _check_addresses(values: list[str], most: int, parameter: str) -> dict | None:
+    if not 1 <= len(values) <= most:
+        return {"error": "invalid_parameter", "parameter": parameter,
+                "message": f"Provide 1 to {most} {parameter}, received {len(values)}."}
+    return None
+
+
+async def _sniper_request(path: str, ctx: Context | None, params: dict, not_found: str = "",
+                          max_items: int = DEFAULT_MAX_ITEMS) -> dict:
+    """GET with a fitting 404 text: snipers are not labeled wallets."""
+    params = {k: str(v).lower() if isinstance(v, bool) else v for k, v in params.items()}
+    result = await _request("GET", path, ctx, params, max_items=max_items)
+    if not_found and result.get("error") == "not_found":
+        result = {"error": "not_found", "message": not_found}
+    return result
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_leaderboard(
+    blockchain: SniperChainArg,
+    period: SniperPeriodArg = "30d",
+    sort: Annotated[str, Field(description=(
+        "realized_pnl, net_pnl (after fees), roi, win_rate, snipes or volume."))] = "realized_pnl",
+    min_snipes: Annotated[int | None, Field(ge=0, description=(
+        "Only wallets with at least this many snipes. Set 10 or more when sorting by roi or "
+        "win_rate, or one lucky trade wins."))] = None,
+    min_win_rate: Annotated[float | None, Field(ge=0, le=100, description="Minimum win rate in percent.")] = None,
+    min_pnl_usd: Annotated[float | None, Field(description="Minimum realized PnL in USD.")] = None,
+    min_volume_usd: Annotated[float | None, Field(description="Minimum volume in USD.")] = None,
+    max_median_hold_seconds: Annotated[float | None, Field(ge=0, description=(
+        "Only fast sellers: maximum median holding time in seconds."))] = None,
+    launchpad: Annotated[str, Field(description="Only this launchpad, e.g. pumpfun. Empty for all.")] = "",
+    exclude_kol: Annotated[bool, Field(description="Leave out tracked KOL wallets.")] = False,
+    limit: SniperLimitArg = 15,
+    cursor: CursorArg = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    The best token snipers of one chain. A sniper is a wallet whose first buy of a
+    token lands within 3 seconds of the token's first trade (on Ethereum: in the
+    launch block) for at least $1. Each entry has rank, wallet, snipes, realized
+    and net PnL, ROI, win rate, median entry and holding time, best snipes and
+    labels. confirmed_sniper means at least 10 snipes at 10 different devs within
+    30 days. Use for "best snipers on Solana this week" or "which snipers sell
+    fastest". For KOL or smart money rankings use get_leaderboard, for token
+    creators get_deployer_leaderboard. Follow up with get_sniper_profile.
+    """
+    if bad := _check_sniper(blockchain, period=(period, SNIPER_PERIODS),
+                            sort=(sort, ["realized_pnl", "net_pnl", "roi", "win_rate", "snipes", "volume"])):
+        return bad
+    return await _sniper_request("/v1/snipers/leaderboard", ctx, {
+        "blockchain": blockchain, "period": period, "sort": sort, "min_snipes": min_snipes,
+        "min_win_rate": min_win_rate, "min_pnl_usd": min_pnl_usd, "min_volume_usd": min_volume_usd,
+        "max_median_hold_seconds": max_median_hold_seconds, "launchpad": launchpad,
+        "exclude_kol": exclude_kol or None, "limit": limit, "cursor": cursor}, max_items=min(limit, 30))
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_profile(blockchain: SniperChainArg, address: SniperArg,
+                             period: SniperPeriodArg = "30d",
+                             ctx: Context = None) -> dict[str, Any]:
+    """
+    Everything about one sniper: how fast it buys (entry time, share in block 0,
+    buyer rank), how long it holds, buy size, realized and net PnL, ROI, win rate,
+    streaks, best and worst day, biggest winner and loser, the launchpads and devs
+    it snipes, whether it is also a KOL, smart money or a dev, and where its first
+    money came from (wallet_info). Use for "is this wallet a sniper bot", "how
+    does this sniper trade". PnL is proceeds minus invested of the tracked trades;
+    null means not known. For many wallets at once use classify_wallets.
+    """
+    if bad := _check_sniper(blockchain, period=(period, SNIPER_PERIODS)):
+        return bad
+    return await _sniper_request("/v1/snipers/profile", ctx,
+                                 {"blockchain": blockchain, "address": address, "period": period}, _NO_SNIPER)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_snipes(
+    blockchain: SniperChainArg,
+    address: SniperArg,
+    period: SniperPeriodArg = "all",
+    status: SniperStatusArg = "",
+    entry_class: SniperClassArg = "",
+    launchpad: Annotated[str, Field(description="Only this launchpad, e.g. pumpfun. Empty for all.")] = "",
+    deployer: Annotated[str, Field(description="Only tokens of this dev wallet. Empty for all.")] = "",
+    min_invested_usd: Annotated[float | None, Field(ge=0, description="Minimum invested amount in USD.")] = None,
+    sort: Annotated[str, Field(description="time (newest first), pnl, roi or hold.")] = "time",
+    include_trades: SniperTradesArg = False,
+    limit: SniperLimitArg = 10,
+    cursor: CursorArg = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    The tokens one sniper bought at launch, one entry per token: the dev, the
+    first buy (seconds after launch, buyer rank, market cap), all buys and sells
+    added up, what is still held, PnL and holding time. Use status=holding for
+    "what is this sniper still holding" and sort=pnl for its best trades. For the
+    single trades in time order use get_sniper_activity with address.
+    """
+    if bad := _check_sniper(blockchain, period=(period, SNIPER_PERIODS), status=(status, SNIPER_STATUSES),
+                            entry_class=(entry_class, SNIPER_CLASSES), sort=(sort, ["time", "pnl", "roi", "hold"])):
+        return bad
+    return await _sniper_request("/v1/snipers/snipes", ctx, {
+        "blockchain": blockchain, "address": address, "period": period, "status": status,
+        "class": entry_class, "launchpad": launchpad, "deployer": deployer,
+        "min_invested_usd": min_invested_usd, "sort": sort, "include": "trades" if include_trades else "",
+        "limit": limit, "cursor": cursor}, _NO_SNIPER, max_items=min(limit, 30))
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_activity(
+    blockchain: SniperChainArg,
+    address: Annotated[str, Field(description="Only this sniper wallet. Empty for all snipers.")] = "",
+    mint: OptionalMintArg = "",
+    deployer: Annotated[str, Field(description="Only tokens of this dev wallet. Empty for all.")] = "",
+    event_type: Annotated[str, Field(description=(
+        "snipe (first buy), sniper_buy (buys again), sniper_sell (sells a part), sniper_exit (sold "
+        "everything), or buy and sell for both kinds. Empty for all."))] = "",
+    min_value_usd: Annotated[float | None, Field(ge=0, description="Minimum trade value in USD.")] = None,
+    since: Annotated[str, Field(description=(
+        "Only events at or after this time, ISO 8601 (UTC) or Unix milliseconds. Empty for no limit."))] = "",
+    until: Annotated[str, Field(description=(
+        "Only events at or before this time, ISO 8601 (UTC) or Unix milliseconds. Empty for no limit."))] = "",
+    confirmed_only: Annotated[bool, Field(description="Only confirmed snipers.")] = False,
+    limit: SniperLimitArg = 25,
+    cursor: CursorArg = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    Buys and sells of snipers, newest first: across the whole chain, or for one
+    wallet, one token or the tokens of one dev. Sells carry the realized PnL, the
+    share sold and the holding time. Use for "which snipers just sold", "what are
+    snipers buying right now", "did the snipers of this token exit".
+    """
+    if bad := _check_sniper(blockchain, event_type=(event_type, SNIPER_ACTIVITY_TYPES)):
+        return bad
+    result = await _sniper_request("/v1/snipers/activity", ctx, {
+        "blockchain": blockchain, "address": address, "mint": mint, "deployer": deployer,
+        "type": event_type, "min_value_usd": min_value_usd, "since": since, "until": until,
+        "confirmed_only": confirmed_only or None, "limit": limit, "cursor": cursor},
+        _NO_SNIPED_TOKEN if mint else _NO_SNIPER, max_items=min(limit, 30))
+    return _with_trade_url(result, blockchain, mint)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_calendar(
+    blockchain: SniperChainArg,
+    address: SniperArg,
+    from_date: Annotated[str, Field(description="First day, YYYY-MM-DD (UTC). Empty for the last 30 days.")] = "",
+    to_date: Annotated[str, Field(description="Last day, YYYY-MM-DD (UTC). Empty for today.")] = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    One sniper's results day by day (UTC): snipes, buys, sells, volume, realized
+    PnL, wins, losses and the running total. Use for "is this sniper consistent"
+    or a PnL chart. For KOL and smart money wallets use get_pnl_calendar.
+    """
+    if bad := _check_sniper(blockchain):
+        return bad
+    return await _sniper_request("/v1/snipers/calendar", ctx, {
+        "blockchain": blockchain, "address": address, "from": from_date, "to": to_date},
+        _NO_SNIPER, max_items=31)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_linked_snipers(blockchain: SniperChainArg, address: SniperArg,
+                             limit: SniperLimitArg = 20, cursor: CursorArg = "",
+                             ctx: Context = None) -> dict[str, Any]:
+    """
+    Other snipers that probably belong to the same operator, with the reason:
+    same_private_funder (first money from the same private wallet) or
+    buys_together (they keep buying the same tokens). A strong hint, not proof;
+    say so when you present it. For linked dev wallets use get_linked_deployers.
+    """
+    if bad := _check_sniper(blockchain):
+        return bad
+    return await _sniper_request("/v1/snipers/linked", ctx, {
+        "blockchain": blockchain, "address": address, "limit": limit, "cursor": cursor},
+        _NO_SNIPER, max_items=min(limit, 30))
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_sniper_stats(blockchain: SniperChainArg, period: SniperPeriodArg = "1d",
+                           ctx: Context = None) -> dict[str, Any]:
+    """
+    Sniping on a whole chain: how many launches get sniped, number of snipes and
+    active snipers, money invested, realized PnL, win rate, median holding time,
+    split by launchpad and by the dev's tier (tier null: dev without a known
+    tier). Use for "how many pump.fun launches are sniped" or as the baseline to
+    judge one sniper against.
+    """
+    if bad := _check_sniper(blockchain, period=(period, SNIPER_PERIODS)):
+        return bad
+    return await _sniper_request("/v1/snipers/stats", ctx, {"blockchain": blockchain, "period": period})
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_token_snipers(
+    blockchain: SniperChainArg,
+    mint: MintArg,
+    status: SniperStatusArg = "",
+    entry_class: SniperClassArg = "",
+    sort: Annotated[str, Field(description="rank (order of the first buys), pnl, roi or hold.")] = "rank",
+    confirmed_only: Annotated[bool, Field(description="Only confirmed snipers.")] = False,
+    include_trades: SniperTradesArg = False,
+    limit: SniperLimitArg = 15,
+    cursor: CursorArg = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    Who sniped this token, and are they still in? summary adds all snipers up:
+    how many, supply they bought, hold now and held at the peak, how many still
+    hold or sold everything, their PnL, and how many were funded by the dev. Then
+    each sniper with first buy, totals, holding and PnL. The main tool for "was
+    this token sniped" and "how much supply do snipers hold". For everyone who
+    bought early, not only snipers, use get_token_first_buyers; for Jito bundles
+    detect_bundles; for several tokens get_tokens_snipers_batch.
+    """
+    if bad := _check_sniper(blockchain, status=(status, SNIPER_STATUSES), entry_class=(entry_class, SNIPER_CLASSES),
+                            sort=(sort, ["rank", "pnl", "roi", "hold"])):
+        return bad
+    result = await _sniper_request("/v1/tokens/snipers", ctx, {
+        "blockchain": blockchain, "mint": mint, "status": status, "class": entry_class, "sort": sort,
+        "confirmed_only": confirmed_only or None, "include": "trades" if include_trades else "",
+        "limit": limit, "cursor": cursor}, _NO_SNIPED_TOKEN, max_items=min(limit, 30))
+    return _with_trade_url(result, blockchain, mint)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_token_first_buyers(
+    blockchain: SniperChainArg,
+    mint: MintArg,
+    role: Annotated[str, Field(description=(
+        "deployer, sniper, same_block_group (bought in the same block as others) or early_buyer. "
+        "Empty for all."))] = "",
+    status: SniperStatusArg = "",
+    limit: SniperLimitArg = 20,
+    cursor: CursorArg = "",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    The first 100 buyers of a token in order, each with role, first buy, totals,
+    what they still hold and PnL, plus a summary of how many still hold and their
+    share of supply. Use for "who bought first", "did the first buyers dump". For
+    the snipers alone, with their track record, use get_token_snipers.
+    """
+    if bad := _check_sniper(blockchain, role=(role, ["deployer", "sniper", "same_block_group", "early_buyer"]),
+                            status=(status, SNIPER_STATUSES)):
+        return bad
+    result = await _sniper_request("/v1/tokens/first-buyers", ctx, {
+        "blockchain": blockchain, "mint": mint, "role": role, "status": status, "limit": limit,
+        "cursor": cursor}, _NO_SNIPED_TOKEN, max_items=min(limit, 30))
+    return _with_trade_url(result, blockchain, mint)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_token_sniper_chart(
+    blockchain: SniperChainArg,
+    mint: MintArg,
+    interval: Annotated[str, Field(description=(
+        "1s, 5s, 15s, 30s, 1m, 5m, 15m, 1h, 4h or 1d. Pick a longer one for older tokens."))] = "1m",
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    How the snipers of a token moved over time: share of supply they hold, number
+    of holders, and what they bought and sold per interval. Use for "when did the
+    snipers sell" or to draw a chart. For the current state use get_token_snipers.
+    """
+    if bad := _check_sniper(blockchain, interval=(interval, SNIPER_CHART_INTERVALS)):
+        return bad
+    result = await _sniper_request("/v1/tokens/snipers/chart", ctx, {
+        "blockchain": blockchain, "mint": mint, "interval": interval}, _NO_SNIPED_TOKEN, max_items=60)
+    return _with_trade_url(result, blockchain, mint)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_deployer_snipers(blockchain: SniperChainArg, address: DeployerArg,
+                               limit: SniperLimitArg = 20, cursor: CursorArg = "",
+                               ctx: Context = None) -> dict[str, Any]:
+    """
+    Wallets that snipe one dev's launches again and again: launches sniped and
+    their share, median entry and holding time, PnL, whether they snipe only this
+    dev (only_this_dev) and whether the dev funded them (funded_by_deployer). Use
+    for "does this dev snipe their own coins" or "who always buys this dev first".
+    For the dev's own record use get_deployer_profile.
+    """
+    if bad := _check_sniper(blockchain):
+        return bad
+    return await _sniper_request("/v1/deployers/snipers", ctx, {
+        "blockchain": blockchain, "address": address, "limit": limit, "cursor": cursor},
+        _NO_SNIPED_DEV, max_items=min(limit, 30))
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def get_tokens_snipers_batch(
+    blockchain: SniperChainArg,
+    mints: Annotated[list[str], Field(max_length=50, description="Up to 50 token addresses on the same chain.")],
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    The sniper summary of up to 50 tokens in one request: number of snipers,
+    supply they hold, how many still hold or sold out, their PnL. Far cheaper than
+    calling get_token_snipers once per token. found is false for tokens that were
+    not tracked from their first trade.
+    """
+    if bad := _check_sniper(blockchain) or _check_addresses(mints, 50, "mints"):
+        return bad
+    return await _request("POST", "/v1/tokens/snipers/batch", ctx,
+                          body={"blockchain": blockchain, "mints": mints}, max_items=50)
+
+
+@tool(annotations=READ_ONLY, structured_output=True)
+async def classify_wallets(
+    blockchain: SniperChainArg,
+    addresses: Annotated[list[str], Field(max_length=100, description="Up to 100 wallet addresses on the same chain.")],
+    ctx: Context = None,
+) -> dict[str, Any]:
+    """
+    What kind of wallets are these? For up to 100 addresses: sniper (and confirmed
+    sniper), KOL, smart money or token deployer with tier, plus snipes, win rate
+    and PnL of the last 30 days. Use to check a holder or buyer list. observed
+    false means the wallet was never seen as a sniper on this chain, not that it
+    is safe. For the stats of tracked KOL or smart money wallets use
+    compare_wallets.
+    """
+    if bad := _check_sniper(blockchain) or _check_addresses(addresses, 100, "addresses"):
+        return bad
+    return await _request("POST", "/v1/wallets/classify", ctx,
+                          body={"blockchain": blockchain, "addresses": addresses}, max_items=100)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
