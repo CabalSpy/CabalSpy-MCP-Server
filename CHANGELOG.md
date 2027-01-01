@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.10.0 — unreleased
+## 2.10.0 — 2027-01-01
 
 - **Sniper tools** (solana, bnb, base, eth, rh), read-only. A sniper is a wallet whose first buy of a token lands within 3 seconds of the token's first trade. Tracked since 2026-12-29:
   - `get_sniper_leaderboard`, `get_sniper_profile`, `get_sniper_snipes`, `get_sniper_activity`, `get_sniper_calendar`, `get_linked_snipers`, `get_sniper_stats` — snipers of a chain and single wallets.
