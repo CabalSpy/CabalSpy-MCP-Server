@@ -95,7 +95,7 @@ Elysium is the Hyperliquid L2, with HYPE as the native currency. Both kol and sm
 | `get_wallet_tracker` | Realized PnL, win rate, volume, trade counts for one wallet |
 | `get_leaderboard` | Top wallets by performance for a chain, type and period |
 | `list_wallets` | Browse all tracked wallets for a chain and type |
-| `get_wallet_history` | Lifetime trading history, paginated, per token |
+| `get_wallet_history` | Lifetime trading history, paginated, per token. With `category` the swaps and transfers of the wallet |
 | `get_wallet_holdings` | Current onchain positions, read live |
 | `get_pnl_calendar` | Daily and monthly realized profit and loss |
 | `get_wallet_connections` | Wallets that trade the same tokens |
@@ -106,14 +106,14 @@ Elysium is the Hyperliquid L2, with HYPE as the native currency. Both kol and sm
 |---|---|
 | `get_token_stats` | Who traded a token, buying pressure, entries |
 | `get_token_holders` | Who still holds it, with market cap |
-| `get_token_transactions` | Individual buys and sells, most recent first |
+| `get_token_transactions` | Individual buys and sells with fees, most recent first. With `category` swaps and transfers |
 | `compare_tokens` | Up to 100 tokens in one request |
 | `detect_bundles` | Jito bundle detection with confidence and evidence. Solana only |
 
 ### Market activity
 | Tool | What it does |
 |---|---|
-| `get_recent_trades` | The live feed, optionally windowed to the last N minutes |
+| `get_recent_trades` | The live feed with fees, optionally windowed to the last N minutes. With `category` swaps and transfers |
 | `get_activity_metrics` | Trade count, unique wallets and volume over up to 24 hours |
 | `get_signals` | Cluster, entry and exit signals |
 | `get_signal_history` | Past signals for backtesting |

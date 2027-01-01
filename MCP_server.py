@@ -56,7 +56,7 @@ DEMO_KEY = os.environ.get("CABALSPY_DEMO_KEY", "demo")
 #: CabalSpy API; the key's account needs a CabalSpy ID instance.
 CSID_API_BASE = os.environ.get("CSID_API_BASE", "https://api-id.cabalspy.xyz")
 TIMEOUT = 30.0
-VERSION = "2.10.0"
+VERSION = "2.11.0"
 
 PRICING_URL = "https://www.cabalspy.xyz/pricing/"
 DASHBOARD_URL = "https://apidashboard.cabalspy.xyz/"
@@ -511,6 +511,10 @@ PeriodArg = Annotated[str, Field(description=(
 CursorArg = Annotated[str, Field(description=(
     "Pagination cursor taken from the previous response. Leave empty for the first page."
 ))]
+CategoryArg = Annotated[str, Field(description=(
+    "Leave empty for buys and sells. Pass swap, transfer, liquidity or other, or several "
+    "separated by commas, to get these wallet moves instead (kol and smart wallets only)."
+))]
 LimitArg = Annotated[int, Field(ge=1, le=200, description=(
     "How many entries to return. Keep it small: large results are trimmed to fit the "
     "context window anyway."
@@ -753,11 +757,18 @@ async def list_wallets(blockchain: ChainArg, wallet_type: WalletTypeArg,
 @tool(annotations=READ_ONLY, structured_output=True)
 async def get_wallet_history(blockchain: ChainArg, address: AddressArg,
                              cursor: CursorArg = "", limit: LimitArg = 50,
+                             category: CategoryArg = "",
                              ctx: Context = None) -> dict[str, Any]:
     """
     Lifetime trading history of a wallet: aggregate stats, a per-token overview and
     the individual trades. Use for what a wallet traded historically, rather than
-    how it is doing now.
+    how it is doing now, and with category for its swaps and transfers.
+
+    Trades carry category, subcategory, paid_with and paid_amount (for example USDC),
+    network_fee, tip, platform_fee and value_without_fees in native currency; these are
+    null for older trades. With category the result has movements instead of trades:
+    subcategory, token, amount, from_mint and from_amount for a swap, counterparty for a
+    transfer.
 
     This endpoint returns its pagination inside the payload rather than alongside
     it; follow pagination.next_cursor until it is null for a full export.
@@ -771,7 +782,8 @@ async def get_wallet_history(blockchain: ChainArg, address: AddressArg,
         return bad
     return await _request("GET", "/v1/wallets/history", ctx,
                           {"blockchain": blockchain, "address": address,
-                           "cursor": cursor, "limit": min(limit, 200)})
+                           "cursor": cursor, "limit": min(limit, 200),
+                           "category": category})
 
 
 @tool(annotations=READ_ONLY, structured_output=True)
@@ -931,12 +943,20 @@ async def get_token_transactions(blockchain: ChainArg, mint: MintArg,
                                      "nothing new costs no credits. Leave empty for the latest trades."
                                  ))] = "",
                                  cursor: CursorArg = "",
+                                 category: CategoryArg = "",
                                  ctx: Context = None) -> dict[str, Any]:
     """
     Individual buys and sells by tracked wallets in one token, most recent first,
     each with the market cap at the moment of the trade. Use for the sequence of
     events, for example whether KOLs bought before or after a price move, or with
-    since to check what happened after a given time.
+    since to check what happened after a given time. With category it returns swaps and
+    transfers of the token instead; since is then ignored.
+
+    Trades carry category, subcategory, paid_with and paid_amount (for example USDC),
+    network_fee, tip, platform_fee and value_without_fees in native currency; these are
+    null for older trades. With category the result has movements instead of trades:
+    subcategory, token, amount, from_mint and from_amount for a swap, counterparty for a
+    transfer.
 
     blockchain: solana, bnb, base, eth, rh or elysium
     mint: token address
@@ -950,7 +970,8 @@ async def get_token_transactions(blockchain: ChainArg, mint: MintArg,
     return _with_trade_url(
         await _request("GET", "/v1/tokens/transactions", ctx,
                        {"blockchain": blockchain, "mint": mint, "type": wallet_type,
-                        "limit": limit, "since": since, "cursor": cursor}),
+                        "limit": limit, "since": since, "cursor": cursor,
+                        "category": category}),
         blockchain, mint)
 
 
@@ -1024,6 +1045,7 @@ async def get_recent_trades(
         "recent trades regardless of age."))] = 0,
     mint: OptionalMintArg = "",
     limit: LimitArg = 25,
+    category: CategoryArg = "",
     ctx: Context = None,
 ) -> dict[str, Any]:
     """
@@ -1036,10 +1058,17 @@ async def get_recent_trades(
     get_activity_metrics; for tokens several wallets piled into use get_signals;
     for one token's full trade history with pagination use get_token_transactions.
     The demo is delayed 15 minutes.
+
+    Trades carry category, subcategory, paid_with and paid_amount (for example USDC),
+    network_fee, tip, platform_fee and value_without_fees in native currency; these are
+    null for older trades. With category the result has movements instead of trades:
+    subcategory, token, amount, from_mint and from_amount for a swap, counterparty for a
+    transfer.
     """
     if bad := _check_type(blockchain, wallet_type):
         return bad
-    params = {"blockchain": blockchain, "type": wallet_type, "mint": mint, "limit": limit}
+    params = {"blockchain": blockchain, "type": wallet_type, "mint": mint, "limit": limit,
+              "category": category}
     if minutes and minutes > 0:
         params["minutes"] = min(minutes, 60)
         return await _request("GET", "/v1/transactions/timerange", ctx, params)

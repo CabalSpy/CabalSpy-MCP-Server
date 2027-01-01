@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.0 — 2027-01-01
+
+- `get_recent_trades`, `get_token_transactions` and `get_wallet_history` take `category` (swap, transfer, liquidity, other) and then return these wallet moves instead of trades.
+- Trades carry `category`, `subcategory`, `paid_with`, `paid_amount`, `network_fee`, `tip`, `platform_fee` and `value_without_fees`. They are null for older trades.
+
 ## 2.10.0 — 2027-01-01
 
 - **Sniper tools** (solana, bnb, base, eth, rh), read-only. A sniper is a wallet whose first buy of a token lands within 3 seconds of the token's first trade. Tracked since 2026-12-29:
