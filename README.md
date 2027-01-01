@@ -1,4 +1,4 @@
-# CabalSpy MCP server — KOL, smart money, token deployer and sniper tracking, plus CabalSpy ID (SocialFi), for AI assistants
+# CabalSpy MCP Server: KOL, Smart Money, Deployer, Sniper & Insider Data for AI Agents
 
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-xyz.cabalspy%2Fwallet--tracker-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/v0/servers?search=xyz.cabalspy)
 [![CabalSpy KOL & Smart Money MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server/badges/score.svg)](https://glama.ai/mcp/servers/CabalSpy/CabalSpy-MCP-Server)
@@ -7,25 +7,27 @@
 [![Tools](https://img.shields.io/badge/tools-62-brightgreen?style=flat-square)](#tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-Realtime **KOL API** and onchain wallet tracking for AI assistants. CabalSpy monitors 6,000+ labeled wallets — key opinion leaders (KOLs), smart money and whales — across **Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium**, and exposes the data as Model Context Protocol tools.
+**Ask Claude, Cursor or any MCP client who is behind a token.** The CabalSpy MCP server connects AI assistants to [CabalSpy](https://www.cabalspy.xyz/), the labeled wallet API: KOLs, smart money, whales, token deployers (devs), snipers and insiders on **Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium**. 62 read-only tools, no code needed.
 
-Connect it to Claude, Cursor, or any MCP client and ask about onchain trading activity in plain language. No code, no SDK, no integration work.
+> *"Who created this token, and do that dev's coins usually bond?"* · *"Was it sniped, and do the snipers still hold?"* · *"What are Solana KOLs buying right now?"* · *"How many insiders hold it?"*
 
-**What people use it for:** vetting a KOL call before following it, checking whether a launch was bundled, checking a token's dev before buying, finding which wallets accumulate together, building copy-trading shortlists, and answering "who is this address" in one line.
+| Data | What you get | Chains |
+|---|---|---|
+| **[KOL API](https://www.cabalspy.xyz/kol-api/)** | 3,400+ KOL wallets with name, picture and X profile: live trades, holdings, PnL, win rate, leaderboards | all 6 |
+| **[Smart Money API](https://www.cabalspy.xyz/smart-money-api/)** | 3,200+ smart money wallets, picked by their on-chain track record, with the same data | all 6 |
+| **Whale wallets** | 25+ whales with trades, holdings and PnL | Solana |
+| **[Token Deployer API](https://www.cabalspy.xyz/deployer-api/)** | The dev behind any token: 546,000+ deployer wallets and 3.3M+ launches with tier, bond rate, rug ratio, linked wallets, dev sells and almost bonded tokens | all except Elysium |
+| **[Sniper API](https://www.cabalspy.xyz/sniper-api/)** | 37,000+ sniper wallets that buy within 3 seconds of a token's first trade: PnL, win rate, entry speed, hold time, and the first buyers of any token | all except Elysium |
+| **[Insider API](https://www.cabalspy.xyz/insider-api/)** | How many insiders hold a token and how much of the supply they own | all 6 (supply share: not Elysium) |
+| **Token data** | Holders, trades, buy pressure, price and market cap of any token that tracked wallets trade | all 6 |
+| **[Signals](https://www.cabalspy.xyz/use-cases/kol-signals/)** | Cluster buys, entries and exits of KOL and smart money wallets | all 6 |
+| **[Bundle detection](https://www.cabalspy.xyz/use-cases/kol-bundle-detection/)** | KOLs that buy together with hidden side wallets | Solana |
+| **[Crypto Calls API](https://www.cabalspy.xyz/calls-api/)** | Curated token calls with measured 24-hour performance | Solana, BNB Chain, Ethereum, Robinhood Chain |
+| **[CabalSpy ID](https://www.cabalspy.xyz/cabalspy-id/)** | Verified traders: X account, proven wallets, KOL badge, and token theses with the author's live position | all 6 |
 
-**New in 2.10: snipers.** Thirteen tools for the wallets that buy a token within 3 seconds of its first trade on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: how fast they are, what they earn, what they still hold and when they exit, per wallet, per token and per dev. *"Was this token sniped, and are the snipers still holding?"*
+Tier and bond rate exist on Solana, BNB Chain and Robinhood Chain, almost bonded tokens too. Snipers are tracked since December 29, 2026.
 
-**New in 2.9: token deployers.** Eleven tools for the devs behind tokens on Solana, BNB Chain, Base, Ethereum and Robinhood Chain: tier, how often their launches migrate, their own buys and sells, creator fees, and a leaderboard of the best devs. *"Who created this token, and do that dev's coins usually bond?"*
-
-For each token you also get its **snipers** and **insiders**: how many there are and how much of the supply they hold (supply share on 5 chains, insider count on 6). *"How many insiders hold this token?"*
-
-**New in 2.3: CabalSpy ID, the SocialFi layer.** [CabalSpy ID](https://id.cabalspy.xyz/) links traders' X accounts to the wallets they proved on-chain, gives KOLs a reviewed badge, and lets token holders post theses that carry their live position and PnL. Eight `csid_` tools bring that into your assistant: *"What do verified holders think about $BONK?"*, *"Who owns this wallet?"*
-
-**The multichain one.** Most onchain KOL tooling is Solana only. CabalSpy tracks labeled wallets on
-six chains — Solana, Base, BNB Chain, Ethereum, Robinhood Chain and Elysium — through one connection and one
-set of tools. The same question works everywhere: *"who bought this?"*
-
-Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other trading tools.
+CabalSpy data runs in production at Axiom, Genius Terminal, Trojan and o1.exchange.
 
 - **Remote endpoint:** `https://mcp.cabalspy.xyz/mcp`
 - **Transport:** Streamable HTTP
@@ -48,7 +50,7 @@ Powering labeled-wallet data inside Axiom, Trojan, o1.exchange and 20+ other tra
 
 ### KOL tracking on Solana
 
-The deepest coverage of the six. Solana is the only chain with whale wallets, live market cap, pump.fun bonding curve progress, and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
+The deepest coverage of the six. Solana is the only chain with whale wallets and `detect_bundles`, which finds KOL wallets buying through Jito bundles alongside side wallets they control.
 
 > *"Was this token bundled?"* · *"Which whales are accumulating right now?"*
 
@@ -75,6 +77,12 @@ Both kol and smart wallets are tracked on mainnet.
 Robinhood Chain is Robinhood's Ethereum L2 on the Arbitrum Orbit stack, with ETH as the gas token. Both kol and smart wallets are tracked.
 
 > *"How much volume did Robinhood Chain KOLs do in the last 24 hours?"*
+
+### KOL tracking on Elysium
+
+Elysium is the Hyperliquid L2, with HYPE as the native currency. Both kol and smart wallets are tracked. Deployer and sniper tools do not cover it.
+
+> *"Which Elysium KOLs made the most in the last 7 days?"*
 
 ## Tools
 

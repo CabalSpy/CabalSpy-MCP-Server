@@ -1,7 +1,7 @@
 {
   "name": "cabalspy-mcp",
   "version": "2.10.0",
-  "description": "MCP server for the CabalSpy API \u2014 query KOL, smart money and whale wallet activity and token deployers (dev tier, bond rate, launches) and snipers on Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium from Claude, Cursor and other AI assistants, plus CabalSpy ID (SocialFi): verified trader identities, wallet owners and token theses by holders.",
+  "description": "MCP server for the CabalSpy API: KOL, smart money, whale, token deployer, sniper and insider data in real time. 6,700+ labeled wallets on Solana, BNB Chain, Base, Ethereum, Robinhood Chain and Elysium, plus 546,000+ token deployers and 37,000+ snipers on five of them, plus CabalSpy ID. 62 read-only tools for Claude, Cursor and other AI assistants.",
   "keywords": [
     "mcp",
     "model-context-protocol",
